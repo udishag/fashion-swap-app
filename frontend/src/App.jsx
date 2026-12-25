@@ -1,294 +1,143 @@
-// ────────────────────────────────────────────────────────────────────────────
-// FILE LOCATION: frontend/src/App.jsx  (replaces existing file)
-// ────────────────────────────────────────────────────────────────────────────
-//
-// WHAT CHANGED FROM YOUR ORIGINAL:
-// 1. Removed the fetch() to a Java backend — never actually connected in
-//    your running app, confirmed earlier.
-// 2. Added useUserProfile(userSession?.email) — pulls brands_interested,
-//    style_preferences, has_premium, uploaded_brands from Supabase,
-//    looked up by EMAIL (matching how your real Login.jsx works — no
-//    Login/Register/CSS changes needed).
-// 3. Products are now real Supabase items (from the new `items` table)
-//    merged with your mock baseline, instead of items from a dead backend
-//    endpoint.
-// 4. CuratedFeed receives a `user` prop built from real profile data.
-//
-// NOTHING in Login.jsx, Register.jsx, or their CSS needs to change.
+import {forgetFit} from './studio.mjs';
+import {samples} from './samples.mjs';
+import lookbook from './lookbook.jpg';
+import React, {createElement as h, lazy, Suspense, useEffect, useState, useRef} from 'react';
 
-// ────────────────────────────────────────────────────────────────────────────
-// FILE LOCATION: frontend/src/App.jsx
-// ────────────────────────────────────────────────────────────────────────────
+import {mountFeed} from './guest.mjs';
+import {approved, publicEdit, intent, reviewStatus} from './publicEdit.mjs';
 
-import React, { useState, useEffect } from 'react';
-import Navbar from './components/Navbar';
-import CuratedFeed from './components/CuratedFeed';
-import UploadForm from './components/UploadForm';
-import ProfileHeader from './components/ProfileHeader';
-import RecentTrades from './components/RecentTrades';
-import Login from './components/Login';
-import Register from './components/Register';
-import ForgotPassword from './components/ForgotPassword';
-import ResetPassword from './components/ResetPassword';
-import ChatRoom from './components/ChatRoom';
-import { supabase } from './supabaseClient';
-import { useUserProfile } from './hooks/useUserProfile';
-import { initialMockProducts } from './mockProducts';
-
-const DEMO_ROOM_UUID = "00000000-0000-0000-0000-000000000000";
-
-function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [view, setView] = useState('feed');
-  const [authView, setAuthView] = useState('login');
-  const [userSession, setUserSession] = useState(null);
-  const [realItems, setRealItems] = useState([]);
-  const [activeRoomId, setActiveRoomId] = useState(null);
-  //messgaing feautre
-  const [viewedProfileUser, setViewedProfileUser] = useState(null);
-  const [predictedSize, setPredictedSize] = useState(() => {
-    return localStorage.getItem('moss_predicted_size') || 'S';
-  });
-
-  const { profile, loading: profileLoading } = useUserProfile(userSession?.id);
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        setUserSession(session.user);
-        setIsAuthenticated(true);
-      }
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT') {
-        setIsAuthenticated(false);
-        setUserSession(null);
-      } else if (event === 'PASSWORD_RECOVERY') {
-        setIsAuthenticated(false);
-        setAuthView('reset-password');
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    supabase
-      .from('items')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .then(({ data, error }) => {
-        if (error) {
-          console.warn("Could not load real items, using mock baseline only.", error);
-          return;
-        }
-        setRealItems(data ?? []);
-      });
-  }, []);
-
-  const products = [
-    ...(Array.isArray(realItems) ? realItems : []).map(item => ({
-      id: item?.id,
-      uploaded_by: item?.uploaded_by,
-      title: item?.title || 'Untitled',
-      brand: item?.brand || 'Unknown',
-      credits: item?.credits || 0,
-      size: item?.size || 'S',
-      category_gender: item?.category_gender || 'Womenswear',
-      condition: item?.condition || 'Excellent',
-      clothImage: item?.cloth_image_url,
-      styledImage: item?.styled_image_url,
-      style: item?.style,
-      is_mock: false,
-    })),
-    ...(initialMockProducts || []),
-  ];
-
-  const handleLoginSuccess = (user) => {
-    setUserSession(user);
-    setIsAuthenticated(true);
-  };
-
-  const handleRegisterSuccess = (newUserProfile) => {
-    setUserSession(newUserProfile);
-    setIsAuthenticated(true);
-  };
-
-  const handleLogout = () => {
-    setIsAuthenticated(false);
-    setAuthView('login');
-    setView('feed');
-    setUserSession(null);
-  };
-
-  // When clicking your own profile from the Navbar
-  const handleOpenMyProfile = () => {
-    setViewedProfileUser(null); // null means viewing YOUR OWN profile
-    setView('profile');
-  };
-
-  // When clicking a friend's profile anywhere (e.g. from the friends list)
-  const handleOpenFriendProfile = (friendData) => {
-    setViewedProfileUser(friendData); // Pass User B's profile object
-    setView('profile');
-  };
-
-  // When clicking the "Message" button from User B's profile
-  const handleStartMessageFromProfile = (friendData) => {
-    // Set up or open a chat room with this user
-    setActiveRoomId(DEMO_ROOM_UUID);
-    setView('messages');
-  };
-
-  const handleInitiateTrade = async (product) => {
-    const currentUid = profile?.id || userSession?.id;
-    if (!currentUid) {
-      alert("Please ensure your session is loaded before initiating a trade.");
-      return;
-    }
-
-    const sellerId = product.uploaded_by;
-    if (!sellerId) {
-      setActiveRoomId(DEMO_ROOM_UUID);
-      setView('messages');
-      return;
-    }
-
-    try {
-      let { data: existingRooms } = await supabase
-        .from('chat_rooms')
-        .select('id')
-        .eq('item_id', product.id);
-
-      if (existingRooms && existingRooms.length > 0) {
-        setActiveRoomId(existingRooms[0].id);
-      } else {
-        const { data: newRoom, error } = await supabase
-          .from('chat_rooms')
-          .insert([
-            {
-              user_a_id: currentUid,
-              user_b_id: sellerId,
-              item_id: product.id
-            }
-          ])
-          .select();
-
-        if (error) throw error;
-        setActiveRoomId(newRoom[0].id);
-      }
-      setView('messages');
-    } catch (err) {
-      console.error("Error setting up chat channel:", err);
-      // Clean fallback so user can still demo chat interface seamlessly
-      setActiveRoomId(DEMO_ROOM_UUID);
-      setView('messages');
-    }
-  };
-
-  if (!isAuthenticated) {
-    if (authView === 'register') {
-      return (
-        <Register
-          onRegisterSuccess={handleRegisterSuccess}
-          onNavigateToLogin={() => setAuthView('login')}
-        />
-      );
-    }
-    if (authView === 'forgot-password') {
-      return <ForgotPassword onNavigateToLogin={() => setAuthView('login')} />;
-    }
-    if (authView === 'reset-password') {
-      return <ResetPassword onNavigateToLogin={() => setAuthView('login')} />;
-    }
-
-    return (
-      <Login
-        onLogin={handleLoginSuccess}
-        onNavigateToRegister={() => setAuthView('register')}
-        onNavigateToForgot={() => setAuthView('forgot-password')}
-      />
-    );
-  }
-
-  const userForScoring = {
-    email: userSession?.email,
-    id: userSession?.id,
-    brands_interested: profile?.brands_interested ?? [],
-    style_preferences: profile?.style_preferences ?? [],
-    has_premium: profile?.has_premium ?? false,
-    uploaded_brands: profile?.uploaded_brands ?? [],
-    lat: profile?.lat,
-    lon: profile?.lon,
-    bust: profile?.bust,
-    waist: profile?.waist,
-    hips: profile?.hips,
-    body_scan_url: profile?.body_scan_url,
-  };
-
-  return (
-    <div className="app-shell">
-      <header className="page-container">
-        <Navbar
-          setView={(v) => {
-            if (v === 'profile') {
-              handleOpenMyProfile();
-            } else {
-              setView(v);
-            }
-          }}
-          onLogout={handleLogout}
-        />
-      </header>
-
-      <main className="page-container" style={{ paddingBottom: '60px' }}>
-        {view === 'profile' && (
-          <ProfileHeader
-            user={userForScoring}
-            products={products}
-            profileUser={viewedProfileUser} // ADD THIS: passes null if your profile, or Friend object if viewing a friend
-            onOpenFriendProfile={handleOpenFriendProfile} // ADD THIS: allows clicking friends within the sidebar
-            onStartMessage={handleStartMessageFromProfile} // ADD THIS: handles the message button on friend profiles
-            onFitBaselineChange={(newSize) => setPredictedSize(newSize)}
-          />
-        )}
-
-        {/* MODIFIED: Accepts both 'shop' and 'upload' keys from Navbar */}
-        {(view === 'shop' || view === 'upload') && (
-          <>
-            <UploadForm
-              onAddProduct={(newItem) => setRealItems([newItem, ...realItems])}
-            />
-            <hr style={{ border: '0', height: '1px', background: '#eee', margin: '40px 0' }} />
-          </>
-        )}
-
-        {view === 'feed' && (
-          <>
-            <CuratedFeed
-              products={products}
-              user={userForScoring}
-              currentUserId={profile?.id || userSession?.id}
-              onInitiateTrade={handleInitiateTrade}
-              userPredictedSize={predictedSize}
-            />
-            <hr style={{ border: '0', height: '1px', background: '#eee', margin: '60px 0 40px 0' }} />
-            <RecentTrades />
-          </>
-        )}
-
-        {view === 'messages' && (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '40px 0' }}>
-            <ChatRoom
-              roomId={activeRoomId || DEMO_ROOM_UUID}
-              currentUserId={profile?.id || userSession?.id || "00000000-0000-0000-0000-000000000001"}
-            />
-          </div>
-        )}
-      </main>
-    </div>
-  );
+const demo=approved.length===0;
+const catalog=demo?samples:publicEdit(approved,[]);
+const Member = lazy(()=>import('./MemberApp'));
+const Login = lazy(()=>import('./components/Login'));
+const Register = lazy(()=>import('./components/Register'));
+const Forgot = lazy(()=>import('./components/ForgotPassword'));
+const Reset = lazy(()=>import('./components/ResetPassword'));
+const key='moss.next.v1';
+const clean=()=>({kind:'login'});
+function resume() {
+  try {
+    const x=JSON.parse(sessionStorage.getItem(key));
+    if(x && x.until>Date.now()) return intent(x.kind,x.id,catalog);
+  }catch{}
+  return clean();
+}
+function remember(next){
+  try{
+    if(!next) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key,JSON.stringify({...next,until:Date.now()+1800000}));
+  }catch{}
+}
+const frame={padding:'18px 6%',background:'#fcfbf6',color:'#283829',fontFamily:'system-ui'};
+const control={cursor:'pointer',padding:'10px 16px',background:'#f4ccd5',color:'#283829',border:0,borderRadius:24};
+function Feed({act}){
+  const ref=useRef();
+  const fn=useRef(act);
+  fn.current=act;
+  useEffect(()=>mountFeed(ref.current,catalog,(...args)=>fn.current(...args),{sprite:lookbook,demo:false,lookbookOnly:demo}),[]);
+  return h('div',{ref});
 }
 
-export default App;
+// Re-read via the signed-in client. Never start a chat or spend credits automatically.
+function Review({pick,client,userId,close}){
+  const [state,set]=useState('loading');
+  const item=catalog.find(p=>p.id===pick.id && !p.preview);
+  useEffect(()=>{
+    let alive=true;
+    async function check(){
+      try{
+        const {data,error}=await client.from('items').select('*').eq('id',pick.id).maybeSingle();
+        if(alive) set(error?'unavailable':reviewStatus(data,userId,item));
+      }catch{if(alive)set('unavailable')}
+    }
+    check();
+    return ()=>{alive=false};
+  },[pick.id,userId,client,item]);
+  const ok=state==='review';
+  const msg={
+    loading:'Checking your piece…',
+    own:'You listed this piece. Choose another item to trade.',
+    unavailable:'We couldn’t confirm this listing. Please choose another piece.',
+    changed:'This listing has changed. Check its latest details in your member feed.',
+    review:'You’re signed in. Review this piece in your member feed before drafting a swap.'
+  };
+  return h('section',{style:frame,'aria-live':'polite'},
+    ok && h('img',{src:item.photo,alt:item.title,style:{width:130,borderRadius:12}}),
+    ok && h('h2',null,item.title+' · '+item.size+' · '+item.credits+' credits'),
+    h('p',null,msg[state]),
+    h('button',{style:control,onClick:()=>close(ok?pick.id:null)},ok?'View this piece':'Go to member feed'),
+    ok && h('button',{style:{...control,marginLeft:8},onClick:()=>close(null)},'All pieces'));
+}
+export default function App(){
+  const [screen,show]=useState('browse');
+  const [client,connect]=useState(null);
+  const [member,sign]=useState(null);
+  const [pick,choose]=useState(resume);
+  const [focus,focusOn]=useState(null);
+  const [note,say]=useState('');
+  const [failed,fail]=useState(false);
+  const recovering=useRef(false);
+  const clear=()=>{remember(null);choose(clean());focusOn(null)};
+  const back=()=>{clear();show('browse');say('')};
+  useEffect(()=>{
+    let alive=true,sub;
+    async function listen(){
+      try{
+        const {supabase}=await import('./supabaseClient');
+        if(!alive)return;
+        connect(supabase);
+        sub=supabase.auth.onAuthStateChange((event,session)=>{
+          if(!alive)return;
+          if(event==='PASSWORD_RECOVERY'){
+            recovering.current=true; clear(); sign(null);show('reset');return;
+          }
+          if(event==='SIGNED_OUT'){forgetFit();
+            recovering.current=false;sign(null);back();return;
+          }
+          if(!recovering.current && session?.user){sign(session.user);remember(null)}
+        }).data.subscription;
+        const {data,error}=await supabase.auth.getSession();
+        if(!alive || recovering.current)return;
+        if(error) say('Sign-in needs another try. You can still browse.');
+        else if(data.session?.user){sign(data.session.user);remember(null)}
+      }catch{if(alive)fail(true)}
+    }
+    listen();
+    return ()=>{alive=false;sub?.unsubscribe()};
+  },[]);
+  function start(kind,id){
+    const next=intent(kind,id,catalog);
+    remember(next);choose(next);show('login');
+  }
+  async function verify(){
+    try{
+      const {data,error}=await client.auth.getSession();
+      if(error || !data.session?.user){say('Check your email to confirm your account, then sign in.');show('login');return}
+      if(!recovering.current){sign(data.session.user);remember(null)}
+    }catch{say('Sign-in could not finish. Please retry or return to the edit.')}
+  }
+  function content(){
+    if(member && client){
+      if(pick.kind==='trade')return h(Review,{pick,client,userId:member.id,close:id=>{
+        clear();focusOn(id);
+      }});
+      return h(Member,{member,key:member.id,guestView:pick.kind==='upload'?'upload':'feed',guestFocus:focus,
+        clearGuestFocus:()=>focusOn(null)});
+    }
+    if(screen==='browse')return h(Feed,{act:start});
+    if(failed || !client)return h('section',{style:frame},
+      h('p',null,failed?'Sign-in is unavailable. Your edit is still here.':'Connecting…'),
+      h('button',{style:control,onClick:back},'Back to the edit'),
+      failed && h('button',{style:control,onClick:()=>location.reload()},'Retry'));
+    const login=()=>show('login');
+    const form=screen==='register'?h(Register,{onRegisterSuccess:verify,onNavigateToLogin:login}):
+      screen==='forgot'?h(Forgot,{onNavigateToLogin:login}):
+      screen==='reset'?h(Reset,{onNavigateToLogin:async()=>{
+        await client.auth.signOut(); recovering.current=false; sign(null);login();
+      }}):h(Login,{onLogin:verify,onNavigateToRegister:()=>show('register'),onNavigateToForgot:()=>show('forgot')});
+    return h(React.Fragment,null,
+      h('div',{style:frame},screen!=='reset' && h('button',{style:control,onClick:back},'← Back to the edit'),
+        note && h('p',{role:'status'},note)),form);
+  }
+  return h(Suspense,{fallback:h('p',{style:frame},'Opening Moss…')},content());
+}

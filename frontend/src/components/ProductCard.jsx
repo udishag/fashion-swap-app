@@ -16,7 +16,6 @@
 
 import React, { useState } from 'react';
 import { supabase } from '../supabaseClient';
-import { evaluateFitCompatibility } from '../utils/fitEngine';
 
 const ProductCard = ({
     product,
@@ -28,31 +27,10 @@ const ProductCard = ({
     distanceKm = 2.5
 }) => {
     const [hovered, setHovered] = useState(false);
-    const isAdmin = currentUserEmail === 'udimoss@gmail.com';
     const isCreator = currentUserId && (currentUserId === product.uploaded_by || currentUserId === product.user_id);
 
-    const canDelete = !product.is_mock && (isCreator || isAdmin);
+    const canDelete = !product.is_mock && isCreator;
     const isMockOrDemo = product.is_mock || parseFloat(product.credits) === 0 || product.credits === 0;
-
-    const isOutOfRadius = distanceKm > 10;
-    const fitEval = evaluateFitCompatibility(product.size || 'S', userPredictedSize);
-
-    const getXGBoostScore = () => {
-        if (matchData?.match_pct !== undefined && matchData?.match_pct !== null) return matchData.match_pct;
-        if (matchData?.match_score !== undefined && matchData?.match_score !== null) return Math.round(matchData.match_score * 100);
-
-        const brand = (product.brand || '').toLowerCase();
-        let base = 82;
-        if (['aritzia', 'lululemon', 'reformation'].includes(brand)) base = 90;
-        else if (['zara', 'dynamite', 'hollister'].includes(brand)) base = 80;
-        else if (['uniqlo', 'shein', 'h&m'].includes(brand)) base = 70;
-
-        const charSum = String(product.id || product.title || '').split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
-        return Math.min(Math.max(base + ((charSum % 11) - 5), 45), 98);
-    };
-
-    const rawMlScore = getXGBoostScore();
-    const finalFitScore = fitEval.isIdeal ? Math.min(rawMlScore + 4, 98) : Math.max(rawMlScore - 10, 40);
 
     const handleDelete = async (e) => {
         e.stopPropagation();
@@ -105,36 +83,10 @@ const ProductCard = ({
                 </h4>
 
                 <p style={{ fontSize: '0.85rem', color: '#6B7280', margin: '0 0 16px 0', textTransform: 'lowercase' }}>
-                    {product.brand} • size {product.size || 'S'} • {parseFloat(product.credits).toFixed(1)} cr
+                    {product.brand} • size {product.size || '—'} • {parseFloat(product.credits).toFixed(1)} cr
                 </p>
 
-                {/* EDITORIAL BADGES (Pink & Lime Green) */}
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '20px' }}>
-                    <span style={{
-                        backgroundColor: '#FFC3CC', // Pink
-                        color: '#28301C', // Dark Green text
-                        fontSize: '0.75rem',
-                        fontWeight: '600',
-                        padding: '6px 14px',
-                        borderRadius: '999px',
-                        letterSpacing: '0.05em'
-                    }}>
-                        {finalFitScore}% MATCH
-                    </span>
-
-                    <span style={{
-                        backgroundColor: fitEval.isIdeal ? '#D2DB76' : '#E5E7EB', // Lime Green if ideal
-                        color: fitEval.isIdeal ? '#28301C' : '#6B7280', // Dark Green text
-                        fontSize: '0.75rem',
-                        fontWeight: '600',
-                        padding: '6px 14px',
-                        borderRadius: '999px',
-                        letterSpacing: '0.05em'
-                    }}>
-                        {fitEval.isIdeal ? 'IDEAL FIT' : 'FIT MISMATCH'}
-                    </span>
-                </div>
-
+                {matchData?.match_pct != null && <p style={{color:"#536146",fontSize:12}}>Style suggestion · {matchData.match_pct}%</p>}
                 {/* ACTION BUTTON */}
                 <div style={{ marginTop: 'auto' }}>
                     {isMockOrDemo ? (
@@ -160,7 +112,7 @@ const ProductCard = ({
                             onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
                             onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
                         >
-                            request trade
+                            draft swap
                         </button>
                     )}
                 </div>
