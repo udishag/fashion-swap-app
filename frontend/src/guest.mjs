@@ -35,7 +35,7 @@ export function mountFeed(host, catalog, act, opts={}) {
  @media(max-width:365px){.bar .brand{font-size:34px}.bar .btn{padding:8px}.bar button:not(.brand){font-size:12px;margin-left:4px}.head h1{font-size:34px}} .tags{scrollbar-width:none}.tags::-webkit-scrollbar{display:none}
  .fitBtns{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:10px 0 1px}.fitBtns button{border:1px solid #cdd1c2;border-radius:24px;min-height:42px;font-size:13px;background:#f1f2e9}.fitBtns button:first-child{background:#36492f;color:#fff}.fitBtns button:hover{opacity:.84}.fitBtns button:focus-visible{outline:3px solid #9d5e40}@media(max-width:550px){.fitBtns button{font-size:11px;min-height:40px}}
  .taste{display:flex;flex-wrap:wrap;align-items:center;margin-top:16px;gap:6px}.taste button{font-size:13px;margin-right:6px;padding:8px 12px;background:#f3efe7;border-radius:18px}.taste button[aria-pressed=true]{background:#f4ccd5;color:#28301c}.taste span{font-weight:bold;font-size:12px;margin-right:10px}.tools{margin-top:14px}.why{font-size:12px;margin-top:6px;color:#4e6045}
- .bar{flex-wrap:wrap}.art.jacket:before{padding-top:100%}.art.jacket img{object-fit:cover}.jacket{background:#f6f3ed}.account{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;padding:10px 4%;background:#f6efe9}.account button{margin:0 8px;text-decoration:underline;text-underline-offset:4px}
+ .bar{flex-wrap:wrap}.art.jacket:before{padding-top:100%}.art.jacket img{object-fit:cover}dialog .art.jacket:before{padding-top:125%}dialog .art.jacket img{object-fit:contain}.jacket{background:#f6f3ed}.account{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;padding:10px 4%;background:#f6efe9}.account button{margin:0 8px;text-decoration:underline;text-underline-offset:4px}
  </style>
  <div class="ribbon"></div>
  <nav class="bar"><button class="brand" aria-label="Moss home">moss.</button>
@@ -55,7 +55,7 @@ export function mountFeed(host, catalog, act, opts={}) {
   for(const [label,key] of [['Swap drafts','messages'],['Sign out','logout']])
    bar.append(button(label,()=>act(key)));
   $('.bar').after(bar);
-  $('.caption').firstChild.textContent='Explore the three sample jackets or browse member listings. ';
+  $('.caption').firstChild.textContent='Explore the sample jackets or choose Member pieces to see listings. ';
  }
  let saved=new Set(),category='All pieces',onlySaved=false;
  try{saved=new Set(JSON.parse(localStorage.getItem(saveKey)||'[]'))}catch{}
