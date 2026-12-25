@@ -1,6 +1,5 @@
 import {forgetFit} from './studio.mjs';
 import {samples} from './samples.mjs';
-import lookbook from './lookbook.jpg';
 import React, {createElement as h, lazy, Suspense, useEffect, useState, useRef} from 'react';
 
 import {mountFeed} from './guest.mjs';
@@ -34,7 +33,7 @@ function Feed({act}){
   const ref=useRef();
   const fn=useRef(act);
   fn.current=act;
-  useEffect(()=>mountFeed(ref.current,catalog,(...args)=>fn.current(...args),{sprite:lookbook,demo:false,lookbookOnly:demo}),[]);
+  useEffect(()=>mountFeed(ref.current,catalog,(...args)=>fn.current(...args),{demo:false,lookbookOnly:demo}),[]);
   return h('div',{ref});
 }
 

@@ -1,100 +1,12 @@
-import {value10} from './studio.mjs';
+import blush from './blush.webp';
+import navy from './navy.webp';
+import ivory from './ivory.webp';
+// Illustrative inputs for the calculator only. These photos aren't a listing or sizing source.
 export const samples=[
-  {
-    "title": "Blush chiffon skirt",
-    "style": "Coquette",
-    "category": "Bottoms",
-    "size": "S",
-    "brand": "Rose studio",
-    "id": "demo-0",
-    "condition": "Excellent",
-    "sprite": 0,
-    "kind": "skirt",
-    "bust": null,
-    "waist": 74,
-    "hips": 104,
-    "unit": "cm",
-    "sample": true
-  },
-  {
-    "title": "Espresso moto jacket",
-    "style": "Vintage",
-    "category": "Outerwear",
-    "size": "M",
-    "brand": "Archive",
-    "id": "demo-1",
-    "condition": "Excellent",
-    "sprite": 1,
-    "kind": "jacket",
-    "bust": 100,
-    "waist": 90,
-    "hips": null,
-    "unit": "cm",
-    "sample": true
-  },
-  {
-    "title": "Cotton tie blouse",
-    "style": "Clean girl", "tags":["Preppy"],
-    "category": "Tops",
-    "size": "L",
-    "brand": "Sunday",
-    "id": "demo-2",
-    "condition": "Excellent",
-    "sprite": 2,
-    "kind": "top",
-    "bust": 94,
-    "waist": 84,
-    "hips": null,
-    "unit": "cm",
-    "sample": true
-  },
-  {
-    "title": "Pinstripe pleated mini",
-    "style": "Preppy",
-    "category": "Bottoms",
-    "size": "M",
-    "brand": "Archive",
-    "id": "demo-3",
-    "condition": "Excellent",
-    "sprite": 3,
-    "kind": "skirt",
-    "bust": null,
-    "waist": 71,
-    "hips": 96,
-    "unit": "cm",
-    "sample": true
-  },
-  {
-    "title": "Buttercup sundress",
-    "style": "Minimalist",
-    "category": "Dresses",
-    "size": "S",
-    "brand": "Sunday",
-    "id": "demo-4",
-    "condition": "Excellent",
-    "sprite": 4,
-    "kind": "dress",
-    "bust": 94,
-    "waist": 76,
-    "hips": 104,
-    "unit": "cm",
-    "sample": true
-  },
-  {
-    "title": "Wide-leg indigo jeans",
-    "style": "Streetwear",
-    "category": "Bottoms",
-    "size": "L",
-    "brand": "Denim club",
-    "id": "demo-5",
-    "condition": "Excellent",
-    "sprite": 5,
-    "kind": "jeans",
-    "bust": null,
-    "waist": 76,
-    "hips": 100,
-    "unit": "cm",
-    "sample": true
-  }
-];
-for (const p of samples) p.credits=value10(p.kind,p.condition)/10;
+ [blush,'Blush swing jacket','Coquette','S',94,98],
+ [navy,'Midnight swing jacket','Preppy','M',100,104],
+ [ivory,'Ivory cap-sleeve jacket','Minimalist','L',106,110]
+].map(([photo,title,style,size,bust,waist],i)=>({
+ id:'swing-'+i,photo,title,style,size,bust,waist,unit:'cm',kind:'jacket',category:'Outerwear',
+ sample:true,preview:true,condition:'Excellent',credits:3,brand:'Sample',tags:[['Vintage'],['Streetwear'],['Clean girl']][i]
+}));

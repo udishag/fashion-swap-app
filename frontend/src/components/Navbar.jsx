@@ -28,7 +28,7 @@ const Navbar = ({ setView, onLogout }) => {
                 <h1 onClick={() => setView('feed')} style={{
                     cursor: 'pointer',
                     fontSize: '2.2rem',
-                    fontWeight: '600',
+                    fontWeight: '400',
                     color: '#28301C', // Dark Green
                     fontFamily: 'var(--font-display, "Fraunces", serif)',
                     margin: 0,

@@ -185,7 +185,7 @@ export function openStudio(item={},profile={},tab='fit'){
  h3,.cap{font-size:10px;text-transform:uppercase;letter-spacing:.115em;font-weight:bold;color:#606e53}
  header,.row,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:9px}
  header{padding:21px 26px 17px;border-bottom:1px solid #d6d8cd}
- .word{font:bold 38px/1 Georgia;color:#52643e;letter-spacing:-.08em;margin-right:13px}
+ .word{font:400 38px/1 Georgia;color:#52643e;letter-spacing:-.045em;margin-right:13px}
  nav{background:#efeee5;border-radius:28px;padding:4px;display:flex}
  nav button{background:transparent;border:0;border-radius:24px;padding:9px 17px}
  button[aria-pressed=true],.dark{background:#354b33;color:white}
