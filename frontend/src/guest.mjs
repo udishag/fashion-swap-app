@@ -125,10 +125,11 @@ export function mountFeed(host, catalog, act, opts={}) {
  $('#signin').onclick=()=>opts.member?act('profile'):request('login');$('#list').onclick=()=>request('upload');
  root.querySelectorAll('.how').forEach(e=>e.onclick=()=>show(node('h2','How swaps work'),node('p',opts.member?'Sample jackets are inspiration only. Tap a member piece to draft a swap. Direct messages and credit transfers are unavailable.':'Browse pieces and tap a heart to save on this device. Open a listing to see its size and credit value. These are sample pieces. Sign in for the member feed and uploads. Swap drafts stay in your browser. Messaging and credit transfers are unavailable.'),button('Browse the edit',()=>modal.close(),'btn')));
  render();
- if(opts.rack){category='Member pieces';render()}
+ if(opts.rack){search.value='';size.value='';onlySaved=false;order.value='edit';category='Member pieces';render()}
  if(location.hash.startsWith('#piece=')){
   const match=catalog.find(p=>encodeURIComponent(p.id)===location.hash.slice(7));if(match)detail(match);
  }
  return ()=>{modal.close();replace(root)}
 }
+
 

@@ -1,137 +1,27 @@
-import React, { useState, useEffect } from 'react';
-import shanzayImg from '../assets/shanzay.JPG';
-import emImg from '../assets/em.JPG';
-import udishaImg from '../assets/udisha.jpg';
-import { supabase } from '../supabaseClient';
-
-const Login = ({ onLogin, onNavigateToRegister, onNavigateToForgot }) => {
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [showPassword, setShowPassword] = useState(false);
-    const [currentSlide, setCurrentSlide] = useState(0);
-    const [isVerifying, setIsVerifying] = useState(false);
-    const [errorMsg, setErrorMsg] = useState(null);
-
-    const slides = [shanzayImg, emImg, udishaImg];
-
-    useEffect(() => {
-        const slideTimer = setInterval(() => {
-            setCurrentSlide((prev) => (prev + 1) % slides.length);
-        }, 4000);
-        return () => clearInterval(slideTimer);
-    }, [slides.length]);
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        setErrorMsg(null);
-
-        if (!email || !password) {
-            alert("please enter your email and password.");
-            return;
-        }
-
-        setIsVerifying(true);
-
-        const { data, error } = await supabase.auth.signInWithPassword({
-            email: email.trim().toLowerCase(),
-            password,
-        });
-
-        setIsVerifying(false);
-
-        if (error) {
-            if (error.message.toLowerCase().includes('invalid login credentials')) {
-                setErrorMsg("invalid email or password. (if you just signed up, make sure you verified your email!)");
-            } else {
-                setErrorMsg(error.message);
-            }
-            return;
-        }
-
-        onLogin({ id: data.user.id, email: data.user.email });
-    };
-
-    return (
-        <div className="login-split-container">
-            <div className="login-slideshow-half">
-                <img
-                    src={slides[currentSlide]}
-                    alt="moss lookbook display"
-                    className="login-slideshow-image"
-                />
-                <span style={{ position: 'absolute', bottom: '40px', left: '40px', color: '#fff', fontSize: '1.5rem', fontWeight: 'bold' }}>
-                    moss.
-                </span>
-            </div>
-
-            <div className="login-form-half">
-                <div className="login-form-wrapper">
-                    <h2 className="login-header">login</h2>
-                    <p className="login-subheader">enter your details to access your wardrobe.</p>
-
-                    <form onSubmit={handleSubmit}>
-                        <div className="input-group">
-                            <label>email</label>
-                            <input
-                                type="email"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                placeholder="your email address"
-                                required
-                            />
-                        </div>
-
-                        <div className="input-group" style={{ position: 'relative' }}>
-                            <label>password</label>
-                            <input
-                                type={showPassword ? "text" : "password"}
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                placeholder="••••••••"
-                                required
-                                style={{ paddingRight: '60px' }}
-                            />
-                            <button
-                                type="button"
-                                onClick={() => setShowPassword(!showPassword)}
-                                style={{
-                                    position: 'absolute',
-                                    right: '10px',
-                                    top: '35px',
-                                    background: 'none',
-                                    border: 'none',
-                                    cursor: 'pointer',
-                                    fontSize: '0.85rem',
-                                    color: '#666'
-                                }}
-                            >
-                                {showPassword ? "hide" : "show"}
-                            </button>
-                        </div>
-
-                        <div style={{ textAlign: 'right', marginTop: '4px', marginBottom: '12px' }}>
-                            <span
-                                onClick={onNavigateToForgot}
-                                style={{ fontSize: '0.8rem', cursor: 'pointer', color: '#666', textDecoration: 'underline' }}
-                            >
-                                forgot password?
-                            </span>
-                        </div>
-
-                        {errorMsg && <p style={{ color: '#b91c1c', fontSize: '0.8rem', marginBottom: '12px' }}>{errorMsg}</p>}
-
-                        <button type="submit" className="login-btn" disabled={isVerifying}>
-                            {isVerifying ? "verifying..." : "sign in"}
-                        </button>
-                    </form>
-
-                    <p className="login-footer-text">
-                        don't have an account? <span onClick={onNavigateToRegister} style={{ textDecoration: 'underline', cursor: 'pointer', color: '#000' }}>sign up!</span>
-                    </p>
-                </div>
-            </div>
-        </div>
-    );
-};
-
-export default Login;
+import React,{useState} from 'react';
+import {supabase} from '../supabaseClient';
+import './Closet.css';
+import blush from '../blush.webp';
+export default function Login({onLogin,onNavigateToRegister,onNavigateToForgot}){
+ const [busy,setBusy]=useState(false),[message,say]=useState(''),[show,toggle]=useState(false);
+ async function login(e){
+  e.preventDefault();if(busy)return;
+  const f=new FormData(e.currentTarget);setBusy(true);say('');
+  try{
+   const {error,data}=await supabase.auth.signInWithPassword({email:f.get('email').trim(),password:f.get('password')});
+   if(error)throw error;
+   await onLogin(data.user);
+  }catch(err){say(err.message||'Sign-in failed. Please try again.')}finally{setBusy(false)}
+ }
+ return <main className="m-page"><div className="m-shell">
+ <div className="m-art"><img src={blush} alt="Blush swing jacket"/><span>The campus edit · 01</span></div>
+ <form onSubmit={login}><div className="m-logo">moss.</div><h1>Welcome <i>back.</i></h1>
+ <p>Sign in to see member pieces and list your own.</p>
+ <label>Email<input required type="email" autoComplete="email" name="email"/></label>
+ <label>Password<input required type={show?'text':'password'} autoComplete="current-password" name="password"/></label>
+ <div className="m-row"><button type="button" onClick={()=>toggle(!show)}>{show?'Hide':'Show'} password</button><button type="button" onClick={onNavigateToForgot}>Forgot password?</button></div>
+ {message&&<p role="alert" className="m-note">{message}</p>}
+ <button className="m-cta" disabled={busy}>{busy?'Signing in…':'Sign in'}</button>
+ <button className="m-secondary" type="button" onClick={onNavigateToRegister}>Create an account</button>
+ </form></div></main>
+}

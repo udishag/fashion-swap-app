@@ -38,11 +38,11 @@ function quote(ask,offers){
 }
 function inferKind(s){
   s=String(s).toLowerCase();
-  if(/jean|denim pant/.test(s))return 'jeans';
+  if(/jean|pant|trouser/.test(s))return 'jeans';
   if(/skirt|mini|micro/.test(s)&&!s.includes('dress'))return 'skirt';
   if(/dress/.test(s))return 'dress';
-  if(/jacket|moto/.test(s))return 'jacket';
-  if(/blouse|top|shirt|bando/.test(s))return 'top';
+  if(/jacket|moto|coat|blazer|hoodie/.test(s))return 'jacket';
+  if(/blouse|top|shirt|bando|tee|sweater|cami|tank/.test(s))return 'top';
   return '';
 }
 
@@ -315,3 +315,4 @@ export function openStudio(item={},profile={},tab='fit'){
 }
 
 export {compare,measure,quote,value10,axes};
+

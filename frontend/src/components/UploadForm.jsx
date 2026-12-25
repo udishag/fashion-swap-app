@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
-import { getCityCoordinates } from '../utils/cities';
 
 const BRAND_TIERS = {
     'aritzia': 3, 'zara': 3, 'urban outfitters': 3, 'lululemon': 3,
@@ -14,303 +13,103 @@ const BRAND_TIERS = {
     'uniqlo': 2, 'banana republic': 2, 'j.crew': 2, 'everlane': 2,
     'h&m': 1, 'shein': 1, 'thrifted': 1, 'vintage': 1, 'winners': 1,
 };
+import {analyze} from '../lens.mjs';
+import {openStudio} from '../studio.mjs';
+import './Closet.css';
 
-export default function UploadForm({ onAddProduct }) {
-    // FORM STATES
-    const [title, setTitle] = useState('');
-    const [brand, setBrand] = useState('');
-    const [credits, setCredits] = useState('');
-    const [size, setSize] = useState('S');
-    const [categoryGender, setCategoryGender] = useState('Womenswear');
-    const [color, setColor] = useState('');
-    const [condition, setCondition] = useState('Excellent');
-    const [details, setDetails] = useState('');
-
-    // NEW: MEASUREMENT STATES
-    const [bust, setBust] = useState('');
-    const [waist, setWaist] = useState('');
-    const [hips, setHips] = useState('');
-
-    const [selectedCity, setSelectedCity] = useState('mississauga');
-
-    // UI STATES
-    const [submitting, setSubmitting] = useState(false);
-    const [analyzing, setAnalyzing] = useState(false);
-    const [errorMsg, setErrorMsg] = useState(null);
-    const [showConsentModal, setShowConsentModal] = useState(false);
-    const [hasScanned, setHasScanned] = useState(false);
-
-    // CAMERA/FILE STATES
-    const [frontFile, setFrontFile] = useState(null);
-    const [backFile, setBackFile] = useState(null);
-    const [frontPreview, setFrontPreview] = useState(null);
-    const [backPreview, setBackPreview] = useState(null);
-
-    useEffect(() => {
-        const hasConsented = localStorage.getItem('moss_ai_consent');
-        if (!hasConsented) setShowConsentModal(true);
-    }, []);
-
-    const updateBrandAndCredits = (inputBrand) => {
-        setBrand(inputBrand);
-        const lowerBrand = inputBrand.toLowerCase().trim();
-        setCredits(inputBrand === '' ? '' : (BRAND_TIERS[lowerBrand] || 2).toFixed(1));
-    };
-
-    const handleFileChange = (e, isFront) => {
-        const file = e.target.files[0];
-        if (!file) return;
-
-        if (isFront) {
-            setFrontFile(file);
-            setFrontPreview(URL.createObjectURL(file));
-        } else {
-            setBackFile(file);
-            setBackPreview(URL.createObjectURL(file));
-        }
-    };
-
-    const handleLensScan = async () => {
-        if (!frontFile) {
-            setErrorMsg("please provide at least a front image to scan.");
-            return;
-        }
-
-        setAnalyzing(true);
-        setErrorMsg(null);
-
-        const formData = new FormData();
-        formData.append('image_front', frontFile);
-        if (backFile) formData.append('image_back', backFile);
-
-        try {
-            const res = await fetch('http://127.0.0.1:5001/api/analyze-item', {
-                method: 'POST',
-                body: formData,
-            });
-
-            if (!res.ok) {
-                const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.error || 'Server crashed without returning an error message');
-            }
-
-            const data = await res.json();
-
-            // 1. Auto-fill the standard details
-            if (data.title) setTitle(data.title);
-            if (data.color) setColor(data.color);
-            if (data.categoryGender) setCategoryGender(data.categoryGender);
-            if (data.condition) setCondition(data.condition);
-            if (data.size) setSize(data.size);
-            if (data.details) setDetails(data.details);
-            if (data.brand) updateBrandAndCredits(data.brand);
-
-            // 2. Auto-fill the physical measurements (NEW)
-            if (data.estimated_measurements) {
-                if (data.estimated_measurements.bust) setBust(String(data.estimated_measurements.bust));
-                if (data.estimated_measurements.waist) setWaist(String(data.estimated_measurements.waist));
-                if (data.estimated_measurements.hips) setHips(String(data.estimated_measurements.hips));
-            }
-
-            setHasScanned(true);
-        } catch (err) {
-            console.error('Vision error caught:', err.message);
-            setErrorMsg(`moss lens error: ${err.message}`);
-            setHasScanned(true);
-        } finally {
-            setAnalyzing(false);
-        }
-    };
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        setErrorMsg(null);
-        if (!title || !brand || !frontFile) {
-            setErrorMsg('required fields and a front image are missing.');
-            return;
-        }
-
-        setSubmitting(true);
-
-        try {
-            const { data: frontUpload, error: frontErr } = await supabase.storage
-                .from('item-images')
-                .upload(`public/${Date.now()}_front_${frontFile.name}`, frontFile);
-            if (frontErr) throw new Error(frontErr.message);
-
-            let backUrl = null;
-            if (backFile) {
-                const { data: backUpload } = await supabase.storage
-                    .from('item-images')
-                    .upload(`public/${Date.now()}_back_${backFile.name}`, backFile);
-                backUrl = supabase.storage.from('item-images').getPublicUrl(backUpload.path).data.publicUrl;
-            }
-
-            const frontUrl = supabase.storage.from('item-images').getPublicUrl(frontUpload.path).data.publicUrl;
-            const { data: authData } = await supabase.auth.getUser();
-
-            const { data: newItem, error: insertErr } = await supabase
-                .from('items')
-                .insert({
-                    uploaded_by: authData.user.id,
-                    title,
-                    brand: brand.trim().toLowerCase(),
-                    credits: parseFloat(credits) || 0.0,
-                    size,
-                    category_gender: categoryGender,
-                    color: color.trim().toLowerCase() || 'multi',
-                    condition,
-                    cloth_image_url: frontUrl,
-                    styled_image_url: backUrl || frontUrl,
-                    is_mock: false,
-                    // NEW: Saving measurements to the database
-                    bust: bust ? parseFloat(bust) : null,
-                    waist: waist ? parseFloat(waist) : null,
-                    hips: hips ? parseFloat(hips) : null
-                })
-                .select().single();
-
-            if (insertErr) throw insertErr;
-
-            alert("listing curated successfully!");
-            setTitle(''); setBrand(''); setCredits(''); setColor(''); setDetails('');
-            setBust(''); setWaist(''); setHips('');
-            setFrontFile(null); setBackFile(null); setFrontPreview(null); setBackPreview(null); setHasScanned(false);
-            onAddProduct?.(newItem);
-
-        } catch (err) {
-            setErrorMsg(err.message);
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const inputStyle = { width: '100%', padding: '12px 0', border: 'none', borderBottom: '1px solid #D2DB76', background: 'transparent', outline: 'none', fontSize: '1rem', color: '#28301C', fontFamily: 'var(--font-body, "DM Sans", sans-serif)' };
-    const labelStyle = { fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#65613F', display: 'block', marginBottom: '4px', fontWeight: '500' };
-
-    return (
-        <div style={{ position: 'relative', maxWidth: '650px', margin: '0 auto', padding: '20px 0', fontFamily: 'var(--font-body, "DM Sans", sans-serif)' }}>
-            {/* ... Modal and Image Upload remain untouched for brevity, keep your exact previous code here ... */}
-
-            {showConsentModal && (
-                <div style={{ position: 'absolute', top: -20, left: -20, right: -20, bottom: -20, backgroundColor: 'rgba(247,221,213,0.95)', backdropFilter: 'blur(12px)', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', zIndex: 10, padding: '40px', textAlign: 'center', borderRadius: '24px' }}>
-                    <h2 style={{ margin: '0 0 16px 0', fontSize: '2.8rem', color: '#28301C', fontFamily: 'var(--font-display, "Fraunces", serif)' }}>moss lens.</h2>
-                    <p style={{ margin: '0 0 32px 0', color: '#28301C', fontSize: '1rem', lineHeight: '1.6', maxWidth: '340px' }}>
-                        snap your pieces. our vision ai will extract the brand, style, and fit effortlessly.
-                    </p>
-                    <button onClick={() => { localStorage.setItem('moss_ai_consent', 'true'); setShowConsentModal(false); }} style={{ padding: '16px 36px', backgroundColor: '#28301C', color: '#FFC3CC', border: 'none', borderRadius: '999px', cursor: 'pointer', fontSize: '1rem', fontWeight: '600', letterSpacing: '0.02em', transition: 'transform 0.2s' }}>
-                        open lens
-                    </button>
-                </div>
-            )}
-
-            <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-                <h3 style={{ fontSize: '2.4rem', margin: '0 0 8px 0', color: '#28301C', fontFamily: 'var(--font-display, "Fraunces", serif)', fontWeight: '500', textTransform: 'lowercase', letterSpacing: '-0.02em' }}>curate your closet.</h3>
-                <span style={{ fontSize: '0.85rem', color: '#65613F', letterSpacing: '0.05em', textTransform: 'uppercase' }}>powered by vision ai</span>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '20px', marginBottom: '32px' }}>
-                <div style={{ position: 'relative', aspectRatio: '3/4', backgroundColor: 'var(--moss-cream, #FCFAF8)', border: '1px solid #E5E7EB', borderRadius: '20px', overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                    {frontPreview ? (
-                        <img src={frontPreview} alt="Front preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    ) : (
-                        <label style={{ cursor: 'pointer', textAlign: 'center', width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-                            <div style={{ width: '60px', height: '60px', borderRadius: '30px', backgroundColor: '#FFC3CC', color: '#28301C', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem', marginBottom: '16px' }}>📷</div>
-                            <span style={{ fontSize: '1.1rem', fontWeight: '600', color: '#28301C', marginBottom: '8px' }}>front / flat lay</span>
-                            <span style={{ fontSize: '0.85rem', color: '#65613F' }}>required</span>
-                            <input type="file" accept="image/*" capture="environment" onChange={(e) => handleFileChange(e, true)} style={{ display: 'none' }} />
-                        </label>
-                    )}
-                    {analyzing && (
-                        <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(252,250,248,0.7)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#28301C', fontWeight: '600', fontSize: '1.1rem' }}>
-                            analyzing fabric & fit...
-                        </div>
-                    )}
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    <div style={{ position: 'relative', flex: 1, backgroundColor: '#F7DDD5', borderRadius: '20px', overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', transition: 'transform 0.2s' }}>
-                        {backPreview ? (
-                            <img src={backPreview} alt="Back/Tag preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        ) : (
-                            <label style={{ cursor: 'pointer', textAlign: 'center', width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-                                <div style={{ fontSize: '1.5rem', marginBottom: '12px' }}>🏷️</div>
-                                <span style={{ fontSize: '0.95rem', fontWeight: '600', color: '#28301C', marginBottom: '4px' }}>brand tag</span>
-                                <span style={{ fontSize: '0.75rem', color: '#65613F' }}>highly recommended</span>
-                                <input type="file" accept="image/*" capture="environment" onChange={(e) => handleFileChange(e, false)} style={{ display: 'none' }} />
-                            </label>
-                        )}
-                    </div>
-                    {!hasScanned && (
-                        <button onClick={handleLensScan} disabled={analyzing || !frontFile} style={{ padding: '20px', backgroundColor: '#28301C', color: '#FFC3CC', border: 'none', borderRadius: '20px', cursor: (analyzing || !frontFile) ? 'not-allowed' : 'pointer', fontSize: '1rem', fontWeight: '600', transition: 'opacity 0.2s', opacity: (!frontFile || analyzing) ? 0.6 : 1 }}>
-                            {analyzing ? 'scanning...' : 'extract details ✨'}
-                        </button>
-                    )}
-                </div>
-            </div>
-
-            {errorMsg && <p style={{ color: '#28301C', fontSize: '0.9rem', textAlign: 'center', padding: '16px', backgroundColor: '#FFC3CC', borderRadius: '12px', fontWeight: '500' }}>{errorMsg}</p>}
-
-            {hasScanned && (
-                <form onSubmit={handleSubmit} style={{ animation: 'fadeIn 0.5s ease', backgroundColor: 'transparent', padding: '10px 0' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '24px' }}>
-
-                        <div>
-                            <label style={labelStyle}>item title</label>
-                            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} style={{ ...inputStyle, fontSize: '1.4rem', fontFamily: 'var(--font-display, "Fraunces", serif)' }} required />
-                        </div>
-
-                        <div style={{ display: 'flex', gap: '24px' }}>
-                            <div style={{ flex: 2 }}>
-                                <label style={labelStyle}>brand</label>
-                                <input type="text" value={brand} onChange={(e) => updateBrandAndCredits(e.target.value)} style={inputStyle} required />
-                            </div>
-                            <div style={{ flex: 1 }}>
-                                <label style={labelStyle}>credits</label>
-                                <input type="text" value={credits ? `${credits} cr` : ''} readOnly style={{ ...inputStyle, color: '#28301C', fontWeight: '700' }} />
-                            </div>
-                        </div>
-
-                        <div style={{ display: 'flex', gap: '24px' }}>
-                            <div style={{ flex: 1 }}>
-                                <label style={labelStyle}>size</label>
-                                <select value={size} onChange={(e) => setSize(e.target.value)} style={inputStyle}>
-                                    {['XXS', 'XS', 'S', 'M', 'L', 'XL', 'PLUS'].map(s => <option key={s} value={s}>{s}</option>)}
-                                </select>
-                            </div>
-                            <div style={{ flex: 1 }}>
-                                <label style={labelStyle}>colorway</label>
-                                <input type="text" value={color} onChange={(e) => setColor(e.target.value)} style={inputStyle} />
-                            </div>
-                        </div>
-
-                        {/* NEW: Measurement Inputs */}
-                        <div style={{ display: 'flex', gap: '24px', backgroundColor: '#F9F9F9', padding: '16px', borderRadius: '12px', border: '1px solid #E5E7EB' }}>
-                            <div style={{ flex: 1 }}>
-                                <label style={labelStyle}>Bust (in)</label>
-                                <input type="number" step="0.5" placeholder="e.g. 33" value={bust} onChange={(e) => setBust(e.target.value)} style={inputStyle} />
-                            </div>
-                            <div style={{ flex: 1 }}>
-                                <label style={labelStyle}>Waist (in)</label>
-                                <input type="number" step="0.5" placeholder="e.g. 28" value={waist} onChange={(e) => setWaist(e.target.value)} style={inputStyle} />
-                            </div>
-                            <div style={{ flex: 1 }}>
-                                <label style={labelStyle}>Hips (in)</label>
-                                <input type="number" step="0.5" placeholder="e.g. 39" value={hips} onChange={(e) => setHips(e.target.value)} style={inputStyle} />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label style={labelStyle}>style notes & fabric details</label>
-                            <input type="text" value={details} onChange={(e) => setDetails(e.target.value)} style={inputStyle} />
-                        </div>
-
-                        <button type="submit" disabled={submitting} style={{ width: '100%', padding: '18px', marginTop: '16px', backgroundColor: '#28301C', color: '#D2DB76', border: 'none', borderRadius: '999px', fontSize: '1rem', fontWeight: '600', letterSpacing: '0.02em', cursor: submitting ? 'wait' : 'pointer' }}>
-                            {submitting ? 'publishing to feed...' : 'publish to closet'}
-                        </button>
-                    </div>
-                </form>
-            )}
-        </div>
-    );
+const options={
+ size:['XXS','XS','S','M','L','XL','PLUS'],
+ categoryGender:['Womenswear','Menswear','Unisex'],
+ condition:['New with tags','Excellent','Good','Fair']
+};
+const dimensions=['bust','waist','hips'];
+function Photo({label,file,onChange,required=false}){
+ const [url,set]=useState('');
+ useEffect(()=>{
+  if(!file){set('');return}
+  const u=URL.createObjectURL(file);set(u);return ()=>URL.revokeObjectURL(u);
+ },[file]);
+ return <label className="m-drop">{label}
+ {url&&<img src={url} alt={label}/>}
+ <input required={required} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{onChange(e.target.files[0]);if(!required)e.target.value=''}}/>
+ </label>
+}
+export default function UploadForm({onAddProduct,profile}){
+ const [front,setFront]=useState(),[tag,setTag]=useState();
+ const suggested=React.useRef({});
+ const [fields,update]=useState({}),[note,say]=useState(''),[error,warn]=useState('');
+ const [busy,setBusy]=useState('');
+ const controller=React.useRef(null);
+ useEffect(()=>()=>controller.current?.abort(),[]);
+ const credits=fields.brand?.trim()?BRAND_TIERS[fields.brand.trim().toLowerCase()]||2:'';
+ function bind(key){
+  return {value:fields[key]||'',onChange:e=>{const value=e.target.value;update(p=>({...p,[key]:value}))}};
+ }
+ async function scan(){
+  if(!front||busy)return;
+  const c=new AbortController();controller.current=c;
+  const timer=setTimeout(()=>c.abort(),90000);
+  setBusy('scan');say('Reading the photos. This can take a minute.');warn('');
+  try{
+   const data=await analyze(front,tag,c.signal);
+   for(const [key,list] of Object.entries(options)){
+    data[key]=list.find(x=>x.toLowerCase()===data[key]?.toLowerCase());
+   }
+   const prior=suggested.current;suggested.current=data;
+   update(prev=>{const next={...prev};
+    for(const [key,value] of Object.entries(data))if(value&&(!prev[key]||prev[key]===prior[key]))next[key]=value;
+    return next;
+   });
+   say('Review the suggestions. Check every measurement with a tape before publishing.');
+  }catch(e){
+   say((c.signal.aborted?'Scan timed out.':e instanceof TypeError?'Could not connect to Lens.':e.message)+' Fill in the details below to publish without scanning.');
+  }finally{clearTimeout(timer);setBusy('')}
+ }
+ async function publish(e){
+  e.preventDefault();if(busy)return;
+  if(!front||!fields.title?.trim()||!fields.brand?.trim())return warn('Add a front photo, title and brand.');
+  setBusy('save');warn('');
+  try{
+   const {data,error}=await supabase.auth.getUser();
+   if(error||!data?.user)throw Error('Sign in again before publishing.');
+   const bucket=supabase.storage.from('item-images');
+   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[front.type];
+   if(!ext)throw Error('Use a JPEG, PNG or WebP photo.');
+   const {data:photo,error:uploadError}=await bucket.upload('public/'+crypto.randomUUID()+'.'+ext,front);
+   if(uploadError)throw Error('Photo upload failed. '+uploadError.message);
+   const url=bucket.getPublicUrl(photo.path).data.publicUrl;
+   const listing={uploaded_by:data.user.id,title:fields.title.trim(),brand:fields.brand.trim().toLowerCase(),
+    credits,size:fields.size,category_gender:fields.categoryGender,color:fields.color?.trim().toLowerCase()||'multi',
+    condition:fields.condition,cloth_image_url:url,styled_image_url:url,is_mock:false};
+   for(const key of dimensions)listing[key]=fields[key]?Number(fields[key]):null;
+   const {data:row,error:saveError}=await supabase.from('items').insert(listing).select().single();
+   if(saveError||!row)throw Error('Could not confirm the listing. Check My closet before retrying. '+(saveError?.message||''));
+   onAddProduct(row);
+  }catch(err){warn(err.message||'Check My closet before retrying.')}finally{setBusy('')}
+ }
+ function select(key,label){
+  return <label>{label}<select required {...bind(key)}><option value="">Choose…</option>{options[key].map(x=><option key={x}>{x}</option>)}</select></label>
+ }
+ return <form className="m-page m-upload" onSubmit={publish}>
+ <h1>Curate your <i>closet.</i></h1><p>One piece at a time. Only the front photo goes on your listing.</p>
+ <fieldset className="m-shell" disabled={!!busy}><div>
+ <Photo label="Front photo · required" file={front} required onChange={file=>{setFront(file);say('');setTag(null);const last=suggested.current;suggested.current={};update(p=>Object.fromEntries(Object.entries(p).filter(([k,v])=>last[k]!==v)))}}/>
+ <Photo label="Brand tag · optional" file={tag} onChange={setTag}/>
+ {tag&&<button type="button" onClick={()=>setTag(null)}>Remove tag</button>}
+ <p>Optional · Scan sends both selected photos to Google Gemini via MOSS. Keep personal information out of frame.</p>
+ <button type="button" className="m-secondary" disabled={!front} onClick={scan}>{busy==='scan'?'Scanning…':'Scan with MOSS Lens'}</button>
+ <div role="status">{note}</div>
+ {fields.details&&<p>Scan notes for your review only · {fields.details}</p>}
+ </div><div>
+ <label>Item title<input required placeholder="Blush swing jacket" {...bind('title')}/></label>
+ <div className="m-row"><label>Brand<input required {...bind('brand')}/></label><label>Credits<input readOnly value={credits}/></label></div>
+ <div className="m-row">{select('size','Size')}<label>Colour<input {...bind('color')}/></label></div>
+ <div className="m-row">{select('categoryGender','Collection')}{select('condition','Condition')}</div>
+ <p>Garment measurements · optional</p><small>Enter full circumferences in inches. Double flat widths. Leave unknowns blank.</small>
+ <div className="m-row">{dimensions.map(k=><label key={k}>{k} (in)<input type="number" min=".1" max="200" step="0.1" {...bind(k)}/></label>)}</div>
+ <button type="button" className="m-secondary" onClick={()=>openStudio({...fields,unit:'in',credits},profile)}>Preview 3D fit</button>
+ <small>Approximate shape. Changes in the preview stay there.</small>
+ {error&&<p role="alert" className="m-note">{error}</p>}
+ <button className="m-cta">{busy==='save'?'Publishing…':'Publish to my closet'}</button>
+ </div></fieldset></form>
 }

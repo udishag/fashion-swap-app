@@ -17,7 +17,7 @@ const ForgotPassword = ({ onNavigateToLogin }) => {
 
         try {
             const { error: resetError } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-                redirectTo: 'http://localhost:5173/reset-password',
+                redirectTo: window.location.origin + '/',
             });
 
             if (resetError) {

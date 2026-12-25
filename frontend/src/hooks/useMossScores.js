@@ -8,7 +8,7 @@
 
 import { useState, useEffect } from 'react'
 
-const ML_API_BASE = import.meta.env.VITE_ML_API_URL ?? 'http://127.0.0.1:5001'
+import {scoring as ML_API_BASE} from "../lens.mjs"
 
 export function haversineKm(lat1, lon1, lat2, lon2) {
     if (!lat1 || !lon1 || !lat2 || !lon2) return 3; // Default fallback distance
@@ -33,10 +33,8 @@ export function useMossScores({ user, items }) {
     const userStyles = user?.style_preferences ?? []
 
     useEffect(() => {
-        console.log("🧠 ML Hook Triggered!");
 
         if (!items?.length) {
-            console.log("🛑 Aborting ML: No items to score.");
             return;
         }
 
@@ -59,7 +57,6 @@ export function useMossScores({ user, items }) {
             })),
         }
 
-        console.log("📦 Sending payload to Python:", payload);
 
         fetch(`${ML_API_BASE}/api/score-items`, {
             method: 'POST',
@@ -68,7 +65,6 @@ export function useMossScores({ user, items }) {
         })
             .then(r => r.json())
             .then(data => {
-                console.log("✅ Python ML Response:", data);
                 if (cancelled) return
                 if (data.status === 'success') {
                     // FIXED: Checks both data.scores and data.results safely

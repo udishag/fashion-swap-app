@@ -1,5 +1,6 @@
 // Mirrors the member routes of main 90dfe5e. App.jsx owns session and recovery.
 import React,{createElement as h,useState,useEffect,useRef} from 'react';
+import {openStudio} from './studio.mjs';
 import Navbar from './components/Navbar';
 import {mountFeed} from './guest.mjs';
 import {samples} from './samples.mjs';
@@ -100,9 +101,17 @@ export default function MemberApp({member,guestView,guestFocus,clearGuestFocus})
     h('header',{className:'page-container'},h(Navbar,{setView:go,onLogout:logout})),
     h('main',{className:'page-container',style:{paddingBottom:60}},
       note && h('p',{role:'alert'},note),
+      view==='profile' && !friend && h('section',{className:'m-page m-upload'},
+        h('h2',null,'My closet'),
+        busy?'Loading…':!products.some(p=>p.uploaded_by===member.id)?'No pieces yet. List your first piece to get started.':
+        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(145px,1fr))',gap:18}},
+          products.filter(p=>p.uploaded_by===member.id).map(p=>h('article',{key:p.id},
+           h('img',{src:p.clothImage||p.styledImage,alt:p.title,loading:'lazy',style:{width:'100%',aspectRatio:'4/5',objectFit:'cover',borderRadius:14}}),
+           h('div',null,p.title),h('button',{onClick:()=>openStudio(p,user)},'Preview 3D fit')))),
+        h('button',{className:'m-secondary',onClick:()=>{go('feed');setRack(true)}},'Browse member pieces')),
       view==='profile' && h(ProfileHeader,{user,products,profileUser:friend,onOpenFriendProfile:visit,
         onStartMessage:()=>notify('Direct messages are unavailable. Draft a swap from the member feed.'),onFitBaselineChange:predict}),
-      (view==='shop'||view==='upload') && (busy?h('p',null,'Loading…'):h(UploadForm,{onAddProduct:x=>{load(prev=>[x,...prev]);go('feed');setRack(true)}})),
+      (view==='shop'||view==='upload') && (busy?h('p',null,'Loading…'):h(UploadForm,{profile:user,onAddProduct:x=>{load(prev=>[x,...prev]);go('profile');notify('Published · '+x.title);window.scrollTo(0,0)}})),
       view==='messages' && h('section',{style:{maxWidth:520,margin:'30px auto',padding:24}},
         h('h2',null,'Swap drafts'),
         h('p',null,'Direct messaging is unavailable. Drafts disappear when you leave this page. No messages or credits are sent.'),
@@ -110,3 +119,4 @@ export default function MemberApp({member,guestView,guestFocus,clearGuestFocus})
         room && h('p',null,'Copy your draft to share with someone you already know.'),
         h('button',{onClick:()=>go('feed')},'Back to pieces'))));
 }
+

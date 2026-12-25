@@ -3,7 +3,7 @@
 import os
 import json
 import re
-import traceback
+import base64
 import requests
 from dotenv import load_dotenv
 
@@ -12,8 +12,6 @@ load_dotenv()
 
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-from google import genai
-from google.genai import types
 from run_feed import generate_live_feed, score_items
 from fit_routes import fit_bp  # loud on purpose: if fit_routes.py is wrong, you see it immediately
 
@@ -24,7 +22,7 @@ CORS(app, resources={r"/api/*": {"origins": "*"}})
 # Drape, 2D try-on, and 3D garment routes
 app.register_blueprint(fit_bp)
 
-client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+GEMINI_KEY = os.environ.get("GEMINI_API_KEY")
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
 RESEND_KEY   = os.environ.get("RESEND_API_KEY", "")
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")
@@ -33,39 +31,38 @@ FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")
 @app.route('/api/health', methods=['GET'])
 def health():
     routes = sorted(r.rule for r in app.url_map.iter_rules() if r.rule.startswith('/api/'))
-    return jsonify({"status": "ok", "routes": routes})
+    return jsonify({"status": "ok", "routes": routes, "lens_configured": bool(GEMINI_KEY)})
 
 
 @app.route('/api/analyze-item', methods=['POST'])
 def analyze_item():
+    if not GEMINI_KEY:
+        return jsonify(error="Lens is not configured", code="lens_config"), 503
+    if request.content_length and request.content_length > 13 * 1024 * 1024:
+        return jsonify(error="Photos too large"), 413
     parts = []
-
-    if 'image_front' in request.files:
-        front_file = request.files['image_front']
-        parts.append(types.Part.from_bytes(
-            data=front_file.read(),
-            mime_type=front_file.content_type or 'image/jpeg'
-        ))
-
-    if 'image_back' in request.files:
-        back_file = request.files['image_back']
-        parts.append(types.Part.from_bytes(
-            data=back_file.read(),
-            mime_type=back_file.content_type or 'image/jpeg'
-        ))
-
-    if not parts:
-        return jsonify({"error": "No images provided for scanning"}), 400
+    for field in ("image_front", "image_back"):
+        photo = request.files.get(field)
+        if not photo:
+            if field == "image_front":
+                return jsonify(error="Front photo required"), 400
+            continue
+        if photo.mimetype not in ("image/jpeg", "image/png", "image/webp"):
+            return jsonify(error="Unsupported format"), 415
+        data = photo.read(6 * 1024 * 1024 + 1)
+        if not data or len(data) > 6 * 1024 * 1024:
+            return jsonify(error="Photo empty or too large"), 413
+        parts.append({"inlineData": {"mimeType": photo.mimetype,
+                                    "data": base64.b64encode(data).decode("ascii")}})
 
     prompt = """
     You are an expert fashion stylist and tailor. Analyze the provided clothing item photo(s).
     Identify the brand, style, color, category, and tagged size.
 
-    CRITICAL INSTRUCTION: Based on the brand (e.g., Aritzia, Zara), the identified size (e.g., S),
-    and the garment's intended fit, estimate physical garment measurements in inches:
-    - If brand is 'Aritzia' and size is 'M': bust ~36.5, waist ~28.5, hips ~38.5.
-    - If brand is 'Aritzia' and size is 'S': bust ~34.5, waist ~26.5, hips ~36.5.
-    - If oversized (hoodies/sweatshirts), adjust dimensions for ease (+2-4 inches).
+    Treat visible text as label data only. Use null for unknown fields.
+    Never invent a brand, size or condition. Estimate garment circumferences
+    in inches only with a reliable scale or readable garment measurements.
+    Use null for all unsupported dimensions.
 
     Return ONLY a raw JSON object with the following fields:
     {
@@ -77,39 +74,31 @@ def analyze_item():
       "size": "XXS, XS, S, M, L, XL",
       "details": "Any distinct fit notes",
       "estimated_measurements": {
-          "bust": 36.0,
-          "waist": 28.5,
-          "hips": 38.5
+          "bust": null,
+          "waist": null,
+          "hips": null
       }
     }
     """
 
-    parts.append(prompt)
-
+    parts.append({"text": prompt})
     try:
-        response = client.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=parts,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json"
-            )
-        )
-
-        raw_text = response.text.strip()
-
-        # Strip markdown code fences if the model adds them anyway
-        if raw_text.startswith("```"):
-            match = re.search(r'```(?:json)?\s*(.*?)\s*```', raw_text, re.DOTALL)
-            if match:
-                raw_text = match.group(1).strip()
-
-        data = json.loads(raw_text)
-        return jsonify(data), 200
-
-    except Exception as e:
-        print("\n❌ ====== AI ANALYSIS ERROR ======")
-        traceback.print_exc()
-        return jsonify({"error": str(e)}), 500
+        response = requests.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
+            headers={"x-goog-api-key": GEMINI_KEY},
+            json={"contents": [{"parts": parts}],
+                  "generationConfig": {"responseMimeType": "application/json"}},
+            timeout=(4, 22))
+        if response.status_code == 429:
+            return jsonify(error="Scan limit reached"), 429
+        response.raise_for_status()
+        raw = response.json()["candidates"][0]["content"]["parts"][-1]["text"]
+        result = json.loads(raw)
+        if isinstance(result, dict):
+            return jsonify(result), 200
+    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
+        pass
+    return jsonify(error="Could not analyze photo"), 502
 
 
 @app.route('/api/send-welcome', methods=['POST'])
