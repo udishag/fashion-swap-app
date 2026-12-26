@@ -1,7 +1,7 @@
 import React,{useState} from 'react';
 import {supabase} from '../supabaseClient';
 import './Closet.css';
-import campus from '../campus.jpg';
+import teal from '../teal.webp';
 export default function Login({onLogin,onNavigateToRegister,onNavigateToForgot}){
  const [busy,setBusy]=useState(false),[message,say]=useState(''),[show,toggle]=useState(false);
  async function login(e){
@@ -14,7 +14,7 @@ export default function Login({onLogin,onNavigateToRegister,onNavigateToForgot})
   }catch(err){say(err.message||'Sign-in failed. Please try again.')}finally{setBusy(false)}
  }
  return <main className="m-page"><div className="m-shell">
- <div className="m-art"><img src={campus} style={{objectPosition:'50% 66%'}} alt="Campus look with a grey cardigan and dark denim"/><span>The campus edit · 01</span></div>
+ <div className="m-art"><img src={teal} style={{objectPosition:'50% 46%'}} alt="Turquoise cardigan, brown shoulder bag and white eyelet skirt"/><span>The campus edit · 01</span></div>
  <form onSubmit={login}><div className="m-logo">moss.</div><h1>Welcome <i>back.</i></h1>
  <p>Sign in to see member pieces and list your own.</p>
  <label>Email<input required type="email" autoComplete="email" name="email"/></label>

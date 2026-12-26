@@ -1,6 +1,6 @@
 import React,{useState,useEffect} from 'react';
 import {supabase} from '../supabaseClient';
-import ivory from '../ivory.webp';
+import matcha from '../matcha.webp';
 import './Closet.css';
 
 const choices={
@@ -33,7 +33,7 @@ export default function Register({onRegisterSuccess,onNavigateToLogin}){
   }catch(err){say(err.message||'Please try again.')}finally{setBusy(false)}
  }
  return <main className="m-page"><div className="m-shell">
- <div className="m-art"><img src={ivory} alt="Ivory cap-sleeve jacket"/><span>The campus edit · 02</span></div>
+ <div className="m-art"><img src={matcha} style={{objectPosition:'50% 59%'}} alt="Olive top with lettuce-edge trim and a cup of matcha"/><span>The campus edit · 02</span></div>
  <form onSubmit={submit}><div className="m-logo">moss.</div>
  {address?<><h1>Check your <i>inbox.</i></h1><p>If your account needs confirmation, follow the link sent to {address}. Already a member? Sign in below.</p></>:<>
  <h1>Join the <i>edit.</i></h1>
