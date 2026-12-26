@@ -33,6 +33,7 @@ export default function MemberApp({member,guestView,guestFocus,clearGuestFocus})
   const [view,setView]=useState(guestView);
   const [friend,visit]=useState(null);
   const [room,enter]=useState(null);
+  const generation=useRef(0);
   const [items,load]=useState([]);
   const [busy,working]=useState(true);
   const [note,notify]=useState('');
@@ -46,18 +47,27 @@ export default function MemberApp({member,guestView,guestFocus,clearGuestFocus})
     lat:profile?.lat,lon:profile?.lon,bust:profile?.bust,waist:profile?.waist,hips:profile?.hips,
     body_scan_url:profile?.body_scan_url};
   useEffect(()=>{
-    let live=true;
+    let live=true, reading=false;
     async function getItems(){
+      if(reading)return;
+      reading=true;
+      const version=generation.current;
       try{
         const {data,error}=await supabase.from('items').select('*').order('created_at',{ascending:false});
         if(error)throw error;
-        if(live)load(data||[]);
+        if(live&&version===generation.current){
+          load(data||[]);
+          notify(n=>n.startsWith('Could not load current listings')?'':n);
+        }
       }catch{if(live)notify('Could not load current listings. Please refresh.')}
-      finally{if(live)working(false)}
+      finally{reading=false;if(live)working(false)}
     }
     getItems();
-    return ()=>{live=false};
-  },[member.id]);
+    const refresh=()=>{if(document.visibilityState==='visible'&&view==='feed')getItems()};
+    const timer=view==='feed'?window.setInterval(refresh,30000):null;
+    document.addEventListener('visibilitychange',refresh);
+    return ()=>{live=false;clearInterval(timer);document.removeEventListener('visibilitychange',refresh)};
+  },[member.id,view]);
   const products=items.map(x=>({id:x.id,uploaded_by:x.uploaded_by,title:x.title||'Untitled',
     brand:x.brand||'Unknown',credits:x.credits??0,size:x.size||null,category_gender:x.category_gender||'Womenswear',
     condition:x.condition||null,bust:x.bust,waist:x.waist,hips:x.hips,unit:"in",clothImage:x.cloth_image_url,styledImage:x.styled_image_url,
@@ -81,6 +91,7 @@ export default function MemberApp({member,guestView,guestFocus,clearGuestFocus})
     enter(p);go('messages'); window.scrollTo(0,0);
   }
   async function act(kind,p){
+
     if(kind==='logout')return logout();
     if(kind==='draft')return trade(p);
     if(kind==='remove'){
@@ -88,6 +99,7 @@ export default function MemberApp({member,guestView,guestFocus,clearGuestFocus})
       try{
         const {data,error}=await supabase.from('items').delete().eq('id',p.id).eq('uploaded_by',member.id).select('id');
         if(error || !data?.length)throw Error();
+        generation.current++;
         load(prev=>prev.filter(x=>String(x.id)!==p.id));
       }catch{notify('Could not confirm removal. Refresh and retry.')}
       return;

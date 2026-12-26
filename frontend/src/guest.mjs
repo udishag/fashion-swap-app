@@ -55,7 +55,7 @@ export function mountFeed(host, catalog, act, opts={}) {
   for(const [label,key] of [['Swap drafts','messages'],['Sign out','logout']])
    bar.append(button(label,()=>act(key)));
   $('.bar').after(bar);
-  $('.caption').firstChild.textContent='Explore the sample jackets or choose Member pieces to see listings. ';
+  $('.caption').firstChild.textContent='New member listings appear here. Choose Member pieces to hide the samples. ';
  }
  let saved=new Set(),category='All pieces',onlySaved=false;
  try{saved=new Set(JSON.parse(localStorage.getItem(saveKey)||'[]'))}catch{}
@@ -109,9 +109,9 @@ export function mountFeed(host, catalog, act, opts={}) {
   $('#saved span').textContent='('+catalog.filter(p=>saved.has(p.id)).length+')';$('#saved').className=onlySaved?'link':'';
   try{sessionStorage.setItem(stateKey,JSON.stringify({q:search.value,cat:category,saved:onlySaved,size:size.value,order:order.value}))}catch{}
   const items=catalog.filter(p=>(!onlySaved||saved.has(p.id))&&(category===cats[0]||category===p.category||(category==='Member pieces'&&!p.sample))&&(!size.value||p.size===size.value)&&[p.title,p.style,p.brand,p.category].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()));
-  if(order.value==='edit')items.sort((a,b)=>reasons(b).length-reasons(a).length);else items.sort((a,b)=>(a.credits-b.credits)*(order.value==='low'?1:-1));
+  if(order.value==='edit'){if(category!=='Member pieces')items.sort((a,b)=>reasons(b).length-reasons(a).length)}else items.sort((a,b)=>(a.credits-b.credits)*(order.value==='low'?1:-1));
   replace(grid);
-  if(opts.member && category===cats[0] && !onlySaved && !search.value && !size.value && order.value==='edit' && !favourites.size) items.sort((a,b)=>Number(!!b.sample)-Number(!!a.sample));
+  if(opts.member && category===cats[0] && order.value==='edit') items.sort((a,b)=>Number(!!a.sample)-Number(!!b.sample));
   for(const p of items){
    let card=node('article'),tile=button('',()=>detail(p),'tile'),info=node('span','','info'),name=node('span');
    name.append(node('span',[p.sample?'Sample':p.brand,p.size].filter(Boolean).join(' · '),'label'),node('strong',p.title));info.append(name,node('span',price(p),'price'));tile.append(picture(p),info);if(reasons(p).length)tile.append(node('span','Matches your style · '+reasons(p).join(' + '),'why'));

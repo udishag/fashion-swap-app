@@ -62,7 +62,7 @@ export default function UploadForm({onAddProduct,profile}){
    });
    say('Review the suggestions. Check every measurement with a tape before publishing.');
   }catch(e){
-   say((c.signal.aborted?'Scan timed out.':e instanceof TypeError?'Could not connect to Lens.':e.message)+' Fill in the details below to publish without scanning.');
+   say((c.signal.aborted?'Scan timed out.':e instanceof TypeError?'Could not connect to Lens.':e.message)+' You can still publish. Enter the listing details manually.');
   }finally{clearTimeout(timer);setBusy('')}
  }
  async function publish(e){
@@ -81,8 +81,11 @@ export default function UploadForm({onAddProduct,profile}){
    const listing={uploaded_by:data.user.id,title:fields.title.trim(),brand:fields.brand.trim().toLowerCase(),
     credits,size:fields.size,category_gender:fields.categoryGender,color:fields.color?.trim().toLowerCase()||'multi',
     condition:fields.condition,cloth_image_url:url,styled_image_url:url,is_mock:false};
-   for(const key of dimensions)listing[key]=fields[key]?Number(fields[key]):null;
+   for(const key of dimensions)if(fields[key])listing[key]=Number(fields[key]);
    const {data:row,error:saveError}=await supabase.from('items').insert(listing).select().single();
+   if(saveError?.code==='PGRST204' || saveError?.code==='42703'){
+    throw Error('A listing field is missing in the database. '+saveError.message);
+   }
    if(saveError||!row)throw Error('Could not confirm the listing. Check My closet before retrying. '+(saveError?.message||''));
    onAddProduct(row);
   }catch(err){warn(err.message||'Check My closet before retrying.')}finally{setBusy('')}
@@ -91,7 +94,7 @@ export default function UploadForm({onAddProduct,profile}){
   return <label>{label}<select required {...bind(key)}><option value="">Choose…</option>{options[key].map(x=><option key={x}>{x}</option>)}</select></label>
  }
  return <form className="m-page m-upload" onSubmit={publish}>
- <h1>Curate your <i>closet.</i></h1><p>One piece at a time. Only the front photo goes on your listing.</p>
+ <h1>Curate your <i>closet.</i></h1><p>Add your front photo, title, brand, size, collection and condition. Other members will see your listing. Scanning is optional.</p>
  <fieldset className="m-shell" disabled={!!busy}><div>
  <Photo label="Front photo · required" file={front} required onChange={file=>{setFront(file);say('');setTag(null);const last=suggested.current;suggested.current={};update(p=>Object.fromEntries(Object.entries(p).filter(([k,v])=>last[k]!==v)))}}/>
  <Photo label="Brand tag · optional" file={tag} onChange={setTag}/>
@@ -101,7 +104,7 @@ export default function UploadForm({onAddProduct,profile}){
  <div role="status">{note}</div>
  {fields.details&&<p>Scan notes for your review only · {fields.details}</p>}
  </div><div>
- <label>Item title<input required placeholder="Blush swing jacket" {...bind('title')}/></label>
+ <label>Item title<input required placeholder="e.g. White graphic tee" {...bind('title')}/></label>
  <div className="m-row"><label>Brand<input required {...bind('brand')}/></label><label>Credits<input readOnly value={credits}/></label></div>
  <div className="m-row">{select('size','Size')}<label>Colour<input {...bind('color')}/></label></div>
  <div className="m-row">{select('categoryGender','Collection')}{select('condition','Condition')}</div>
