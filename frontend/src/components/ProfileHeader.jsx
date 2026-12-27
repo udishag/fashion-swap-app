@@ -210,7 +210,7 @@ export default function ProfileHeader({ user, profileUser, onStartMessage }) {
             {activeTab === 'trades' && (
                 <div style={{ animation: 'fadeIn 0.4s ease', textAlign: 'center', padding: '80px 20px', backgroundColor: '#FCFAF8', borderRadius: '24px', border: '1px solid rgba(40,48,28,0.1)' }}>
                     <h3 style={{ fontSize: '1.8rem', fontFamily: 'var(--font-display)', color: '#28301C', margin: '0 0 12px 0' }}>trade history.</h3>
-                    <p style={{ color: '#65613F', fontSize: '0.95rem' }}>Your past exchanges and pending requests.</p>
+                    <p style={{ color: '#65613F', fontSize: '0.95rem' }}>Open Swaps to see your exchanges.</p>
                 </div>
             )}
 

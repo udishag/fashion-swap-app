@@ -1,0 +1,14 @@
+.swaps{max-width:660px;margin:32px auto;color:#293b2d;padding:14px;overflow-wrap:anywhere;line-height:1.55}
+.swaps header,.swaps form{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.swaps h2,.swaps h3{font:normal 32px Georgia;margin:14px 0}
+.swaps article,.swaps .swapRow{background:#f5f3eb;border-radius:22px;padding:20px;color:inherit}
+.swaps button,.swaps input{font:inherit;border:0;padding:12px 18px;border-radius:24px;margin:6px 5px 6px 0}
+.swaps button{background:#314830;color:white;cursor:pointer}
+.swaps button:disabled{opacity:.55}
+.swaps .swapRow{display:block;width:100%;text-align:left}
+.swaps .swapRow:hover,.swaps .mine{background:#e4edcf}
+.swaps footer button{background:none;color:inherit;text-decoration:underline}
+.swaps input{flex:1;min-width:0}
+.swaps .thread{max-height:38vh;overflow:auto}
+.swaps .thread p{padding:12px;border-radius:16px;white-space:pre-wrap}
+.swaps .mine{margin-left:14%}

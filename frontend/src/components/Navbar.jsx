@@ -63,7 +63,7 @@ const Navbar = ({ setView, onLogout }) => {
                     style={linkStyle}
                     onMouseOver={(e) => e.target.style.color = '#28301C'}
                     onMouseOut={(e) => e.target.style.color = '#65613F'}
-                >messages</span>
+                >Swaps</span>
             </div>
 
             {/* RIGHT: ACTION (LOGOUT) */}

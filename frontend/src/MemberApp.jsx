@@ -1,3 +1,4 @@
+import Swaps from "./Swaps";
 import {pickup} from './meetup.mjs';
 // Mirrors the member routes of main 90dfe5e. App.jsx owns session and recovery.
 import React,{createElement as h,useState,useEffect,useRef} from 'react';
@@ -55,9 +56,10 @@ export default function MemberApp({member,guestView,guestFocus,clearGuestFocus})
       const version=generation.current;
       try{
         const {data,error}=await supabase.from('items').select('*').order('created_at',{ascending:false});
+        const {data:hidden,error:failed}=await supabase.rpc('moss_swaps',{op:'unavailable'});if(failed)notify('Swap status unavailable. Listings may be out of date.');
         if(error)throw error;
         if(live&&version===generation.current){
-          load(data||[]);
+          load((data||[]).filter(x=>!hidden?.includes(String(x.id))));
           notify(n=>n.startsWith('Could not load current listings')?'':n);
         }
       }catch{if(live)notify('Could not load current listings. Please refresh.')}
@@ -75,6 +77,7 @@ export default function MemberApp({member,guestView,guestFocus,clearGuestFocus})
     city:pickup(x.cloth_image_url),style:x.style,is_mock:false}));
   const shown=guestFocus?products.filter(p=>!p.is_mock && String(p.id)===guestFocus):products;
   function go(v){
+    enter(null);
     if(v==='feed')setRack(false);
     if(v==='profile')visit(null);
     notify('');clearGuestFocus();setView(v);
@@ -89,7 +92,7 @@ export default function MemberApp({member,guestView,guestFocus,clearGuestFocus})
     if(!p.uploaded_by || p.uploaded_by===member.id || p.is_mock){
       notify('Choose a piece from another member.');return;
     }
-    enter(p);go('messages'); window.scrollTo(0,0);
+    go('messages');enter(p); window.scrollTo(0,0);
   }
   async function act(kind,p){
 
@@ -102,7 +105,7 @@ export default function MemberApp({member,guestView,guestFocus,clearGuestFocus})
         if(error || !data?.length)throw Error();
         generation.current++;
         load(prev=>prev.filter(x=>String(x.id)!==p.id));
-      }catch{notify('Could not confirm removal. Refresh and retry.')}
+      }catch{notify('Could not remove listing. Check for an accepted swap first.')}
       return;
     }
     go(kind);
@@ -123,13 +126,7 @@ export default function MemberApp({member,guestView,guestFocus,clearGuestFocus})
            h('div',null,p.title),h('button',{onClick:()=>openStudio(p,user)},'Preview 3D fit')))),
         h('button',{className:'m-secondary',onClick:()=>{go('feed');setRack(true)}},'Browse member pieces')),
       view==='profile' && h(ProfileHeader,{user,products,profileUser:friend,onOpenFriendProfile:visit,
-        onStartMessage:()=>notify('Direct messages are unavailable. Draft a swap from the member feed.'),onFitBaselineChange:predict}),
+        onStartMessage:()=>go('messages'),onFitBaselineChange:predict}),
       (view==='shop'||view==='upload') && (busy?h('p',null,'Loading…'):h(UploadForm,{profile:user,onAddProduct:x=>{load(prev=>[x,...prev]);go('profile');notify('Published · '+x.title);window.scrollTo(0,0)}})),
-      view==='messages' && h('section',{style:{maxWidth:520,margin:'30px auto',padding:24}},
-        h('h2',null,'Swap drafts'),
-        h('p',null,'Direct messaging is unavailable. Drafts disappear when you leave this page. No messages or credits are sent.'),
-        room && h('textarea',{rows:5,style:{width:'100%',margin:'16px 0',padding:12},'aria-label':'Swap draft',defaultValue:'Hi! I’m interested in your '+room.title+'. Would you swap it for …?'}),
-        room && h('p',null,'Copy your draft to share with someone you already know.'),
-        h('button',{onClick:()=>go('feed')},'Back to pieces'))));
+      view==='messages' && h(Swaps,{piece:room,clear:()=>enter(null)})));
 }
-
