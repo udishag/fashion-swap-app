@@ -1,3 +1,4 @@
+import {pickup} from './meetup.mjs';
 // Mirrors the member routes of main 90dfe5e. App.jsx owns session and recovery.
 import React,{createElement as h,useState,useEffect,useRef} from 'react';
 import {openStudio} from './studio.mjs';
@@ -71,7 +72,7 @@ export default function MemberApp({member,guestView,guestFocus,clearGuestFocus})
   const products=items.map(x=>({id:x.id,uploaded_by:x.uploaded_by,title:x.title||'Untitled',
     brand:x.brand||'Unknown',credits:x.credits??0,size:x.size||null,category_gender:x.category_gender||'Womenswear',
     condition:x.condition||null,bust:x.bust,waist:x.waist,hips:x.hips,unit:"in",clothImage:x.cloth_image_url,styledImage:x.styled_image_url,
-    style:x.style,is_mock:false}));
+    city:pickup(x.cloth_image_url),style:x.style,is_mock:false}));
   const shown=guestFocus?products.filter(p=>!p.is_mock && String(p.id)===guestFocus):products;
   function go(v){
     if(v==='feed')setRack(false);

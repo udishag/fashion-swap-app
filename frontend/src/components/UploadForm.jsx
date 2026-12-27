@@ -1,3 +1,4 @@
+import {cities,photoKey,savedCity,saveCity} from '../meetup.mjs';
 // frontend/src/components/UploadForm.jsx
 
 import React, { useState, useEffect } from 'react';
@@ -35,6 +36,7 @@ function Photo({label,file,onChange,required=false}){
  </label>
 }
 export default function UploadForm({onAddProduct,profile}){
+ const [city,setCity]=useState(()=>savedCity(profile.id));
  const [front,setFront]=useState(),[tag,setTag]=useState();
  const suggested=React.useRef({});
  const [fields,update]=useState({}),[note,say]=useState(''),[error,warn]=useState('');
@@ -75,7 +77,7 @@ export default function UploadForm({onAddProduct,profile}){
    const bucket=supabase.storage.from('item-images');
    const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[front.type];
    if(!ext)throw Error('Use a JPEG, PNG or WebP photo.');
-   const {data:photo,error:uploadError}=await bucket.upload('public/'+crypto.randomUUID()+'.'+ext,front);
+   const {data:photo,error:uploadError}=await bucket.upload(photoKey(city,crypto.randomUUID(),ext),front);
    if(uploadError)throw Error('Photo upload failed. '+uploadError.message);
    const url=bucket.getPublicUrl(photo.path).data.publicUrl;
    const listing={uploaded_by:data.user.id,title:fields.title.trim(),brand:fields.brand.trim().toLowerCase(),
@@ -87,6 +89,7 @@ export default function UploadForm({onAddProduct,profile}){
     throw Error('A listing field is missing in the database. '+saveError.message);
    }
    if(saveError||!row)throw Error('Could not confirm the listing. Check My closet before retrying. '+(saveError?.message||''));
+   if(city)saveCity(data.user.id,city);
    onAddProduct(row);
   }catch(err){warn(err.message||'Check My closet before retrying.')}finally{setBusy('')}
  }
@@ -104,6 +107,12 @@ export default function UploadForm({onAddProduct,profile}){
  <div role="status">{note}</div>
  {fields.details&&<p>Scan notes for your review only · {fields.details}</p>}
  </div><div>
+ <label>Meetup city · public on this listing
+ <select value={city} onChange={e=>setCity(e.target.value)}>
+ <option value="">Other / leave unspecified</option>
+ {Object.keys(cities).sort().map(c=><option key={c} value={c}>{c}, ON</option>)}
+ </select></label>
+ <small>Choose a city where you can meet. This also sets your feed preference on this device.</small>
  <label>Item title<input required placeholder="e.g. White graphic tee" {...bind('title')}/></label>
  <div className="m-row"><label>Brand<input required {...bind('brand')}/></label><label>Credits<input readOnly value={credits}/></label></div>
  <div className="m-row">{select('size','Size')}<label>Colour<input {...bind('color')}/></label></div>
