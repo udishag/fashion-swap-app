@@ -60,7 +60,7 @@ export function mountFeed(host, catalog, act, opts={}) {
   label.append(picker);$('.taste').before(label);
   $('#signin').textContent='Profile';
   const bar=node('div',null,'account');
-  for(const [label,key] of [['Swap drafts','messages'],['Sign out','logout']])
+  for(const [label,key] of [['Swaps','messages'],['Sign out','logout']])
    bar.append(button(label,()=>act(key)));
   $('.bar').after(bar);
   $('.caption').firstChild.textContent='New member listings appear here. Choose Member pieces to hide the samples. ';
@@ -101,7 +101,7 @@ export function mountFeed(host, catalog, act, opts={}) {
 
   let btn=review?button('Preview trade request',()=>show(node('h2','Ready to start a trade.'),node('p','Demo complete. No message or credits were sent.'),button('Back to the edit',()=>modal.close(),'btn')),'btn'):(p.preview||opts.lookbookOnly)&&!opts.demo?button('Browse more',()=>modal.close(),'btn'):button('Request trade',()=>request('trade',p),'btn');
   if(opts.member&&!p.sample){
-    btn=p.owned?button('Remove my listing',()=>act('remove',p),'link'):button('Draft swap',()=>{modal.close();act('draft',p)},'btn');
+    btn=p.owned?button('Remove my listing',()=>act('remove',p),'link'):button('Request swap',()=>{modal.close();act('draft',p)},'btn');
     copy.hidden=true;
   }
   show(picture(p),node('div',[p.sample?'Sample':p.brand,p.size&&'Size '+p.size,p.condition].filter(Boolean).join('  ·  '),'label'),node('h2',p.title),node('p',price(p)+' · '+p.style+((p.preview||opts.lookbookOnly)&&!opts.demo?' · Inspiration only. This item is unavailable.':'')),fitting(p),btn,copy);
@@ -143,7 +143,7 @@ export function mountFeed(host, catalog, act, opts={}) {
  }
  search.oninput=size.onchange=order.onchange=render;$('.brand').onclick=reset;$('#saved').onclick=()=>{onlySaved=!onlySaved;render()};
  $('#signin').onclick=()=>opts.member?act('profile'):request('login');$('#list').onclick=()=>request('upload');
- root.querySelectorAll('.how').forEach(e=>e.onclick=()=>show(node('h2','How swaps work'),node('p',opts.member?'Sample jackets are inspiration only. Tap a member piece to draft a swap. Direct messages and credit transfers are unavailable.':'Browse pieces and tap a heart to save on this device. Open a listing to see its size and credit value. These are sample pieces. Sign in for the member feed and uploads. Swap drafts stay in your browser. Messaging and credit transfers are unavailable.'),button('Browse the edit',()=>modal.close(),'btn')));
+ root.querySelectorAll('.how').forEach(e=>e.onclick=()=>show(node('h2','How swaps work'),node('p',opts.member?'Sample jackets are inspiration only. Request a piece, chat after acceptance, reserve credits and confirm at pickup.':'Browse pieces and tap a heart to save on this device. Open a listing to see its size and credit value. These are sample pieces. Sign in for the member feed and uploads. Swaps stay in your browser. Messaging and credit transfers are unavailable.'),button('Browse the edit',()=>modal.close(),'btn')));
  render();
  if(opts.rack){search.value='';size.value='';onlySaved=false;order.value='edit';category='Member pieces';render()}
  if(location.hash.startsWith('#piece=')){
@@ -151,5 +151,6 @@ export function mountFeed(host, catalog, act, opts={}) {
  }
  return ()=>{modal.close();replace(root)}
 }
+
 
 

@@ -58,7 +58,7 @@ function Review({pick,client,userId,close}){
     own:'You listed this piece. Choose another item to trade.',
     unavailable:'We couldn’t confirm this listing. Please choose another piece.',
     changed:'This listing has changed. Check its latest details in your member feed.',
-    review:'You’re signed in. Review this piece in your member feed before drafting a swap.'
+    review:'You’re signed in. Review this piece in your member feed before requesting a swap.'
   };
   return h('section',{style:frame,'aria-live':'polite'},
     ok && h('img',{src:item.photo,alt:item.title,style:{width:130,borderRadius:12}}),
