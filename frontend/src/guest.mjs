@@ -1,4 +1,4 @@
-import {cities,savedCity,saveCity,distance,match,tier} from './meetup.mjs';
+import {cities,savedCity,saveCity,distance,styleScore,tier} from './meetup.mjs';
 import {openStudio} from './studio.mjs';
 // Shared by the standalone preview and the React integration. No account data fetched here.
 export function mountFeed(host, catalog, act, opts={}) {
@@ -52,7 +52,7 @@ export function mountFeed(host, catalog, act, opts={}) {
  const saveKey=opts.member?'moss.pieces.'+opts.member:'moss.guest.saved';
  let city=savedCity(opts.member);
  if(opts.member){
-  const label=node('label','Meet near  '), picker=node('select');
+  const label=node('label','Meet near (nearby first)  '), picker=node('select');
   picker.add(new Option('Any city',''));
   for(const c of Object.keys(cities).sort())picker.add(new Option(c+', ON',c));
   picker.value=city;
@@ -123,7 +123,7 @@ export function mountFeed(host, catalog, act, opts={}) {
   if(opts.member && city && order.value==='edit'){
    const km=p=>distance(city,p.city)
    items.sort((a,b)=>Number(!!a.sample)-Number(!!b.sample) ||
-    tier(km(a))-tier(km(b)) || (match(b.score,km(b))??-1)-(match(a.score,km(a))??-1))
+    tier(km(a))-tier(km(b)) || (styleScore(b.score)??-1)-(styleScore(a.score)??-1))
   }
   for(const p of items){
    let card=node('article'),tile=button('',()=>detail(p),'tile'),info=node('span','','info'),name=node('span');
@@ -131,10 +131,10 @@ export function mountFeed(host, catalog, act, opts={}) {
    let like=button(saved.has(p.id)?'♥':'♡',()=>{if(saved.has(p.id))saved.delete(p.id);else saved.add(p.id);try{localStorage.setItem(saveKey,JSON.stringify([...saved]))}catch{}render()},'heart');
    like.setAttribute('aria-label','Save '+p.title);like.setAttribute('aria-pressed',String(saved.has(p.id)));card.append(tile,like,fitting(p));
    if(!p.sample && opts.member){
-    const km=distance(city,p.city), pct=match(p.score,km);
+    const km=distance(city,p.city), pct=styleScore(p.score);
     const place=p.city?p.city+', ON':'Meetup city unknown';
     const travel=km==null?'':km===0?' · Same city':' · ~'+km+' km away';
-    const label=pct==null||p.owned?'':km==null?' · Style only '+pct+'%':' · '+pct+'% swap match';
+    const label=pct==null||p.owned?'':' · '+pct+'% style match';
     card.append(node('small',place+travel+label))
    }
    grid.append(card)

@@ -24,9 +24,8 @@ export function distance(a,b){
  return Math.round(12742*Math.asin(Math.sqrt(Math.sin((x-u)*r/2)**2+
  Math.cos(x*r)*Math.cos(u*r)*Math.sin((y-v)*r/2)**2)))
 }
-export function match(score,km){
+export function styleScore(score){
  if(score==null||score===''||!Number.isFinite(+score))return null
- const factor=km==null?1:Math.max(.05,Math.exp(-Math.max(0,km-15)/55))
- return Math.round(Math.min(100,Math.max(0,+score))*factor)
+ return Math.round(Math.min(100,Math.max(0,+score)))
 }
 export const tier=km=>km==null?1:km<=50?0:2
