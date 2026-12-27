@@ -1,3 +1,4 @@
+import {cities,savedCity,saveCity,distance,match,tier} from './meetup.mjs';
 import {openStudio} from './studio.mjs';
 // Shared by the standalone preview and the React integration. No account data fetched here.
 export function mountFeed(host, catalog, act, opts={}) {
@@ -49,7 +50,14 @@ export function mountFeed(host, catalog, act, opts={}) {
  const node=(tag,txt='',cls='')=>{const el=document.createElement(tag);el.textContent=txt;el.className=cls;return el};
  const button=(s,fn,cls='')=>{let e=node('button',s,cls);e.onclick=fn;return e};
  const saveKey=opts.member?'moss.pieces.'+opts.member:'moss.guest.saved';
+ let city=savedCity(opts.member);
  if(opts.member){
+  const label=node('label','Meet near  '), picker=node('select');
+  picker.add(new Option('Any city',''));
+  for(const c of Object.keys(cities).sort())picker.add(new Option(c+', ON',c));
+  picker.value=city;
+  picker.onchange=()=>{city=picker.value;saveCity(opts.member,city);render()};
+  label.append(picker);$('.taste').before(label);
   $('#signin').textContent='Profile';
   const bar=node('div',null,'account');
   for(const [label,key] of [['Swap drafts','messages'],['Sign out','logout']])
@@ -112,12 +120,24 @@ export function mountFeed(host, catalog, act, opts={}) {
   if(order.value==='edit'){if(category!=='Member pieces')items.sort((a,b)=>reasons(b).length-reasons(a).length)}else items.sort((a,b)=>(a.credits-b.credits)*(order.value==='low'?1:-1));
   replace(grid);
   if(opts.member && category===cats[0] && order.value==='edit') items.sort((a,b)=>Number(!!a.sample)-Number(!!b.sample));
+  if(opts.member && city && order.value==='edit'){
+   const km=p=>distance(city,p.city)
+   items.sort((a,b)=>Number(!!a.sample)-Number(!!b.sample) ||
+    tier(km(a))-tier(km(b)) || (match(b.score,km(b))??-1)-(match(a.score,km(a))??-1))
+  }
   for(const p of items){
    let card=node('article'),tile=button('',()=>detail(p),'tile'),info=node('span','','info'),name=node('span');
    name.append(node('span',[p.sample?'Sample':p.brand,p.size].filter(Boolean).join(' · '),'label'),node('strong',p.title));info.append(name,node('span',price(p),'price'));tile.append(picture(p),info);if(reasons(p).length)tile.append(node('span','Matches your style · '+reasons(p).join(' + '),'why'));
    let like=button(saved.has(p.id)?'♥':'♡',()=>{if(saved.has(p.id))saved.delete(p.id);else saved.add(p.id);try{localStorage.setItem(saveKey,JSON.stringify([...saved]))}catch{}render()},'heart');
    like.setAttribute('aria-label','Save '+p.title);like.setAttribute('aria-pressed',String(saved.has(p.id)));card.append(tile,like,fitting(p));
-   if(!p.sample && opts.member && p.score!=null)card.append(node('small','Style suggestion · '+p.score+'%'));grid.append(card)
+   if(!p.sample && opts.member){
+    const km=distance(city,p.city), pct=match(p.score,km);
+    const place=p.city?p.city+', ON':'Meetup city unknown';
+    const travel=km==null?'':km===0?' · Same city':' · ~'+km+' km away';
+    const label=pct==null||p.owned?'':km==null?' · Style only '+pct+'%':' · '+pct+'% swap match';
+    card.append(node('small',place+travel+label))
+   }
+   grid.append(card)
   }
   if(!items.length){let box=node('div','','empty');box.append(node('h2',onlySaved?'No saved matches yet.':'No matches yet.'),node('p','Try another search or browse all pieces.'),button('Clear filters',reset,'link'));grid.append(box)}
  }
