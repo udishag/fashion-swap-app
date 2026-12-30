@@ -14,7 +14,7 @@ import ProfileHeader from './components/ProfileHeader';
 import {supabase} from './supabaseClient';
 import {useUserProfile} from './hooks/useUserProfile';
 
-function MemberFeed({products,user,act,rack}){
+function MemberFeed({count,products,user,act,rack}){
  const host=useRef(null), latest=useRef(null);
  const {scores,getScore}=useMossScores({items:products,user});
  latest.current={act,user,getScore};
@@ -26,11 +26,26 @@ function MemberFeed({products,user,act,rack}){
    return mountFeed(host.current,[...samples,...pieces],(...args)=>latest.current.act(...args),
      {member:user.id,profile:latest.current.user,rack});
  },[key,user.id,user.bust,user.waist,user.hips,JSON.stringify(scores)]);
+ useEffect(()=>{
+ const swaps=host.current.shadowRoot?.querySelector('.account button');
+ if(swaps)swaps.textContent=count?'Swaps ('+count+')':'Swaps';
+ });
  return h('div',{ref:host});
 }
 
 
 export default function MemberApp({member,guestView,guestFocus,clearGuestFocus}){
+  const [count,setCount]=useState(0);
+  useEffect(()=>{
+    let done=false,timer;
+    async function sync(){
+      try{
+        const {data}=await supabase.rpc('moss_swaps',{op:'inbox'});
+        if(!done&&data?.rows)setCount(data.rows.filter(r=>r.incoming&&r.state==='pending').length);
+      }catch{}finally{if(!done)timer=setTimeout(sync,15000)}
+    }
+    sync();return ()=>{done=true;clearTimeout(timer)}
+  },[member.id,view]);
   const [rack,setRack]=useState(false);
   const [view,setView]=useState(guestView);
   const [friend,visit]=useState(null);
@@ -73,7 +88,7 @@ export default function MemberApp({member,guestView,guestFocus,clearGuestFocus})
   },[member.id,view]);
   const products=items.map(x=>({id:x.id,uploaded_by:x.uploaded_by,title:x.title||'Untitled',
     brand:x.brand||'Unknown',credits:x.credits??0,size:x.size||null,category_gender:x.category_gender||'Womenswear',
-    condition:x.condition||null,bust:x.bust,waist:x.waist,hips:x.hips,unit:"in",clothImage:x.cloth_image_url,styledImage:x.styled_image_url,
+    condition:x.condition||null,bust:x.bust,waist:x.waist,hips:x.hips,unit:"in",back:x.back_image_url,clothImage:x.cloth_image_url,styledImage:x.styled_image_url,
     city:pickup(x.cloth_image_url),style:x.style,is_mock:false}));
   const shown=guestFocus?products.filter(p=>!p.is_mock && String(p.id)===guestFocus):products;
   function go(v){
@@ -112,9 +127,9 @@ export default function MemberApp({member,guestView,guestFocus,clearGuestFocus})
   }
   if(view==='feed')return h(React.Fragment,null,
     note && h('p',{role:'alert'},note),
-    h(MemberFeed,{products:shown,user,act,rack:rack||!!guestFocus}));
+    h(MemberFeed,{count,products:shown,user,act,rack:rack||!!guestFocus}));
   return h('div',{className:'app-shell'},
-    h('header',{className:'page-container'},h(Navbar,{setView:go,onLogout:logout})),
+    h('header',{className:'page-container'},h(Navbar,{count,setView:go,onLogout:logout})),
     h('main',{className:'page-container',style:{paddingBottom:60}},
       note && h('p',{role:'alert'},note),
       view==='profile' && !friend && h('section',{className:'m-page m-upload'},
@@ -127,6 +142,7 @@ export default function MemberApp({member,guestView,guestFocus,clearGuestFocus})
         h('button',{className:'m-secondary',onClick:()=>{go('feed');setRack(true)}},'Browse member pieces')),
       view==='profile' && h(ProfileHeader,{user,products,profileUser:friend,onOpenFriendProfile:visit,
         onStartMessage:()=>go('messages'),onFitBaselineChange:predict}),
-      (view==='shop'||view==='upload') && (busy?h('p',null,'Loading…'):h(UploadForm,{profile:user,onAddProduct:x=>{load(prev=>[x,...prev]);go('profile');notify('Published · '+x.title);window.scrollTo(0,0)}})),
+      (view==='shop'||view==='upload') && (busy?h('p',null,'Loading…'):h(UploadForm,{key:user.id,profile:user,onAddProduct:x=>{load(prev=>[x,...prev]);go('profile');notify('Published · '+x.title);window.scrollTo(0,0)}})),
       view==='messages' && h(Swaps,{piece:room,clear:()=>enter(null)})));
 }
+
