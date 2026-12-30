@@ -7,6 +7,41 @@ async function rpc(op,target='',msg=''){
  if(error)throw error
  return data
 }
+function Pickup({row,act,busy}){
+ const [pass,setPass]=useState(null),[now,tick]=useState(Date.now)
+ const [digits,type]=useState('')
+ const left=pass?Math.max(0,Math.ceil((pass.until-now)/1000)):0
+ useEffect(()=>{
+   if(!pass)return
+   const timer=setInterval(()=>tick(Date.now()),500)
+   return ()=>clearInterval(timer)
+ },[pass])
+ async function display(){
+   const start=Date.now()
+   const result=await act('pickup_code')
+   if(result?.pin){
+     tick(Date.now())
+     setPass({pin:result.pin,until:start+result.seconds*1000})
+   }
+ }
+ return <div className="pickupPass">
+  <strong>In-person pickup · {row.cost} credits held</strong>
+  {row.incoming?<><p>Enter the recipient’s code at handoff. Wait for “Pickup complete” before leaving.</p>
+   <form onSubmit={async e=>{
+    e.preventDefault()
+    if(digits.length===6&&!busy){await act('verify_pickup',digits);type('')}
+   }}>
+    <input type="text" inputMode="numeric" autoComplete="off" aria-label="Six-digit pickup code" placeholder="000000"
+     value={digits} onChange={e=>type(e.target.value.replace(/[^0-9]/g,'').slice(0,6))} disabled={busy}/>
+    <button disabled={busy||digits.length!==6}>Verify pickup</button>
+   </form></>:<>
+   <p>Inspect the item first. Only show this code in person when you’re ready to take it. Entering it releases your credits permanently. Never send it in chat.</p>
+   {left>0?<div role="status"><strong className="pickupDigits">{pass.pin}</strong>
+    Expires in {Math.floor(left/60)}:{String(left%60).padStart(2,'0')}</div>:
+    <button disabled={busy} onClick={display}>{pass?'Get new pickup code':'Show pickup code'}</button>}
+  </>}
+ </div>
+}
 export default function Swaps({piece,clear}){
  const [box,update]=useState(null),[id,open]=useState(''),[messages,show]=useState([])
  const [busy,lock]=useState(false),[error,warn]=useState(''),[version,reload]=useState(0)
@@ -16,7 +51,7 @@ export default function Swaps({piece,clear}){
    async function refresh(){
     try{
      const [data,chat]=await Promise.all([rpc('inbox'),id?rpc('read',id):[]])
-     if(alive){update(data);show(chat);warn(e=>e.startsWith('Inbox unavailable')?'':e)}
+     if(alive){if(id&&data.rows.some(r=>r.id===id&&r.state==="completed"))warn("");update(data);show(chat);warn(e=>e.startsWith('Inbox unavailable')?'':e)}
     }catch{if(alive)warn('Inbox unavailable. Refresh before retrying.')}
     if(alive)timer=setTimeout(refresh,6000)
    }
@@ -29,10 +64,14 @@ export default function Swaps({piece,clear}){
   lock(true);warn('')
   try{
    const result=await rpc(op,op==='request'?String(piece.id):id,msg)
+   if(result?.error){
+    warn(({wrong:'Incorrect code. Check all six digits.',expired:'Ask the recipient to show a current code.',locked:'Too many attempts. Wait for the five-minute code to expire and get a new one.'})[result.error]||'Please retry.')
+    return false
+   }
    if(op==='request')select(result)
    if(op==='report'||op==='block')select('')
    reload(n=>n+1)
-   return true
+   return result
   }catch(e){
    warn(e.code==='23505'?'Already requested. Check your inbox.':e.message==='Insufficient credits'?'You need more credits. List a piece to earn credits when it changes hands.':'Could not confirm this action. Check your inbox before retrying.')
   }finally{lock(false)}
@@ -53,10 +92,11 @@ export default function Swaps({piece,clear}){
      <h3>{row.title} · {row.cost} credits</h3>
      <strong>{row.incoming?'Received':'Sent'} · {row.state}</strong>
      {row.state==='pending'&&(row.incoming?<div>{button('Accept','accept','Reserve this piece and decline all other requests for it?')}{button('Decline','decline')}</div>:<p>Waiting for the owner to accept.</p>)}
+     {row.state==='completed'&&<p role="status">Pickup complete · {row.cost} credits {row.incoming?'added to your balance':'released to the owner'}.</p>}
      {active&&<>
       <p>Meet in a busy public place. Keep personal details private. Either person can cancel before pickup for a full refund.</p>
       {row.state==='accepted'?(row.incoming?<p>Wait for the other member to reserve credits.</p>:button('Reserve '+row.cost+' credits','reserve','Hold these credits until pickup or cancellation?')):
-       row.incoming?<p>Credits held. Check that the status changes to completed at handoff.</p>:button('Confirm pickup','receive','Have you received the piece? This releases credits to the owner and cannot be undone.')}
+       <Pickup key={row.id} row={row} act={act} busy={busy}/>}
      </>}
      {messages.length>0&&<div className="thread" key={id} ref={el=>{if(el&&el.dataset.last!==String(messages.at(-1).seq)){el.scrollTop=el.scrollHeight;el.dataset.last=messages.at(-1).seq}}}>
        {messages.map(m=><p key={m.seq} className={m.mine?'mine':''}><b>{m.mine?'You':row.incoming?'Requester':'Owner'}</b> · {new Date(m.sent).toLocaleString()}<br/>{m.body}</p>)}
