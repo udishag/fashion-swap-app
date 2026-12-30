@@ -1,0 +1,1 @@
+alter table public.items add column if not exists back_image_url text check (back_image_url like 'https://luhwiblfejkljlhwovcn.supabase.co/storage/v1/object/public/item-images/%');
