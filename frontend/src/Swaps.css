@@ -12,3 +12,8 @@
 .swaps .thread{max-height:38vh;overflow:auto}
 .swaps .thread p{padding:12px;border-radius:16px;white-space:pre-wrap}
 .swaps .mine{margin-left:14%}
+
+.swaps .pickupPass{padding:16px;background:#e4edcf;border-radius:16px;margin:12px 0}
+.swaps .pickupDigits{display:block;font:600 2rem monospace;letter-spacing:.12em;margin:12px 0}
+.swaps .pickupPass form{flex-wrap:wrap}
+.swaps .pickupPass input{flex:1 1 8em;font:600 1.2rem monospace;letter-spacing:.1em;background:white;color:#293b2d}
