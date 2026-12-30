@@ -254,6 +254,21 @@ export function openStudio(item={},profile={},tab='fit'){
    body[z]=remembered ? remembered[z] : measure(profile[z],profile.unit||'in');
    original[z]=piece[z]=measure(data[z],item.unit||'in');
  }
+ const reference={XXS:[76,58,84],XS:[81,63,89],S:[86,68,94],M:[91,73,99],L:[99,81,107],XL:[107,89,115]}[item.size]
+ if(!demo&&Array.isArray(reference)&&(item.category_gender||item.categoryGender)==='Womenswear'){
+  const estimate=document.createElement('button')
+  estimate.textContent='Try a sample '+item.size+' fit'
+  estimate.onclick=()=>{
+    if(!kind.value){set('#source','Select a cut first.');return}
+    zones.forEach((z,i)=>{
+      const ease=patterns[kind.value].allow[i]
+      if(ease!==null&&piece[z]==null)piece[z]=reference[i]+ease
+    })
+    set('#source','Illustrative size and cut only. Blank garment values use generic estimates. These are not brand measurements. Restore piece to undo.')
+    populate();render()
+  }
+  $('#reset').after(estimate)
+ }
  function populate(){
    for(let z of zones)for(let [t,d] of [['body',body],['piece',piece]])$('#'+t+z).value=d[z]==null?'':+(d[z]/(unit.value==='in'?2.54:1)).toFixed(2);
  }
@@ -315,4 +330,5 @@ export function openStudio(item={},profile={},tab='fit'){
 }
 
 export {compare,measure,quote,value10,axes};
+
 

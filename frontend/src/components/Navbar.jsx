@@ -1,6 +1,6 @@
 import React from 'react';
 
-const Navbar = ({ setView, onLogout }) => {
+const Navbar = ({ setView, onLogout, count }) => {
     // Subtle editorial styling for the links using the softer 'Jungle' green
     const linkStyle = {
         cursor: 'pointer',
@@ -63,7 +63,7 @@ const Navbar = ({ setView, onLogout }) => {
                     style={linkStyle}
                     onMouseOver={(e) => e.target.style.color = '#28301C'}
                     onMouseOut={(e) => e.target.style.color = '#65613F'}
-                >Swaps</span>
+                >Swaps{count>0&&<b aria-label={count+' pending requests'} style={{background:'#f8dcd6',borderRadius:20,padding:'3px 8px',marginLeft:4}}>{count}</b>}</span>
             </div>
 
             {/* RIGHT: ACTION (LOGOUT) */}

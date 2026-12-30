@@ -104,7 +104,10 @@ export function mountFeed(host, catalog, act, opts={}) {
     btn=p.owned?button('Remove my listing',()=>act('remove',p),'link'):button('Request swap',()=>{modal.close();act('draft',p)},'btn');
     copy.hidden=true;
   }
-  show(picture(p),node('div',[p.sample?'Sample':p.brand,p.size&&'Size '+p.size,p.condition].filter(Boolean).join('  ·  '),'label'),node('h2',p.title),node('p',price(p)+' · '+p.style+((p.preview||opts.lookbookOnly)&&!opts.demo?' · Inspiration only. This item is unavailable.':'')),fitting(p),btn,copy);
+  show(picture(p),...(p.back?[button('View back',e=>{
+ const img=modal.querySelector('.art img');
+ if(img){const back=img.src===p.back;img.src=back?p.photo:p.back;e.currentTarget.textContent=back?'View back':'View front'}
+ })]:[]),node('div',[p.sample?'Sample':p.brand,p.size&&'Size '+p.size,p.condition].filter(Boolean).join('  ·  '),'label'),node('h2',p.title),node('p',price(p)+' · '+p.style+((p.preview||opts.lookbookOnly)&&!opts.demo?' · Inspiration only. This item is unavailable.':'')),fitting(p),btn,copy);
  }
  function render(){
   replace($('.taste'),node('span','Show me more'),...options.map(x=>{
@@ -151,6 +154,7 @@ export function mountFeed(host, catalog, act, opts={}) {
  }
  return ()=>{modal.close();replace(root)}
 }
+
 
 
 
