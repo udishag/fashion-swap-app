@@ -2,6 +2,7 @@ import React,{useState,useEffect} from 'react'
 import {supabase} from './supabaseClient'
 import './Swaps.css'
 
+const price=n=>n+(Number(n)===1?' credit':' credits')
 async function rpc(op,target='',msg=''){
  const {data,error}=await supabase.rpc('moss_swaps',{op,target,msg})
  if(error)throw error
@@ -25,7 +26,7 @@ function Pickup({row,act,busy}){
    }
  }
  return <div className="pickupPass">
-  <strong>In-person pickup · {row.cost} credits held</strong>
+  <strong>In-person pickup · {price(row.cost)} held</strong>
   {row.incoming?<><p>Enter the recipient’s code at handoff. Wait for “Pickup complete” before leaving.</p>
    <form onSubmit={async e=>{
     e.preventDefault()
@@ -58,7 +59,7 @@ export default function Swaps({piece,clear}){
    refresh()
    return ()=>{alive=false;clearTimeout(timer)}
  },[id,version])
- function select(next){clear();show([]);open(next);warn('')}
+ function select(next){confirm(null);clear();show([]);open(next);warn('')}
  async function act(op,msg=''){
   if(busy)return
   lock(true);warn('')
@@ -76,26 +77,32 @@ export default function Swaps({piece,clear}){
    warn(e.code==='23505'?'Already requested. Check your inbox.':e.message==='Insufficient credits'?'You need more credits. List a piece to earn credits when it changes hands.':'Could not confirm this action. Check your inbox before retrying.')
   }finally{lock(false)}
  }
- const button=(label,op,question)=> <button disabled={busy} onClick={()=>{if(!question||window.confirm(question))act(op)}}>{label}</button>
+ const [ask,confirm]=useState(null)
+ const button=(label,op,question)=>ask?.op===op&&ask.id===id&&ask.state===row?.state?
+ <div role="group" aria-label={label} style={{padding:18,background:'#fffaf4',borderRadius:18,marginBlock:12}}>
+ <strong>{question}</strong><br/>
+ <button disabled={busy} onClick={()=>{confirm(null);act(op)}}>Confirm · {label}</button>
+ <button disabled={busy} onClick={()=>confirm(null)}>Go back</button></div>:
+ <button disabled={busy} onClick={()=>question?confirm({op,id,state:row?.state}):act(op)}>{label}</button>
  const active=['accepted','held'].includes(row?.state)
  return <section className="swaps">
-  <header><h2>Swaps</h2>{box&&<strong>{box.balance} credits available</strong>}</header>
+  <header><h2>Swaps</h2>{box&&<strong>{price(box.balance)} available</strong>}</header>
   {error&&<p role="alert">{error}</p>}
   {piece?<article>
-    <h3>{piece.title} · {piece.credits} credits</h3>
+    <h3>{piece.title} · {price(piece.credits)}</h3>
     <p>The owner can accept or decline. Once accepted, chat here and reserve credits before meeting. No cash needed.</p>
     <button disabled={!box||busy} onClick={()=>act('request',String(piece.credits))}>Send request</button>
     <button onClick={()=>select('')} disabled={busy}>Inbox</button>
   </article>:id?<article>
     <button disabled={busy} onClick={()=>select('')}>← All swaps</button>
     {row&&<>
-     <h3>{row.title} · {row.cost} credits</h3>
+     <h3>{row.title} · {price(row.cost)}</h3>
      <strong>{row.incoming?'Received':'Sent'} · {row.state}</strong>
-     {row.state==='pending'&&(row.incoming?<div>{button('Accept','accept','Reserve this piece and decline all other requests for it?')}{button('Decline','decline')}</div>:<p>Waiting for the owner to accept.</p>)}
-     {row.state==='completed'&&<p role="status">Pickup complete · {row.cost} credits {row.incoming?'added to your balance':'released to the owner'}.</p>}
+     {row.state==='pending'&&(row.incoming?<div>{button('Accept','accept','Accept this request and decline the others? The requester will reserve credits next.')}{button('Decline','decline')}</div>:<p>Waiting for the owner to accept.</p>)}
+     {row.state==='completed'&&<p role="status">Pickup complete · {price(row.cost)} {row.incoming?'added to your balance':'released to the owner'}.</p>}
      {active&&<>
       <p>Meet in a busy public place. Keep personal details private. Either person can cancel before pickup for a full refund.</p>
-      {row.state==='accepted'?(row.incoming?<p>Wait for the other member to reserve credits.</p>:button('Reserve '+row.cost+' credits','reserve','Hold these credits until pickup or cancellation?')):
+      {row.state==='accepted'?(row.incoming?<p>Step 1 of 2 · Waiting for the requester to reserve {price(row.cost)}. Verify pickup will appear here automatically once reserved.</p>:<><p>Step 1 of 2 · Reserve {price(row.cost)} to unlock Show pickup code. The owner only gets paid when they verify your code.</p>{button('Reserve '+price(row.cost),'reserve','Hold these credits until pickup or cancellation?')}</>):
        <Pickup key={row.id} row={row} act={act} busy={busy}/>}
      </>}
      {messages.length>0&&<div className="thread" key={id} ref={el=>{if(el&&el.dataset.last!==String(messages.at(-1).seq)){el.scrollTop=el.scrollHeight;el.dataset.last=messages.at(-1).seq}}}>
@@ -115,3 +122,4 @@ export default function Swaps({piece,clear}){
   </div>}
  </section>
 }
+
