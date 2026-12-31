@@ -1,15 +1,18 @@
-#ml database that is on python
+"""Local MySQL connection for the legacy training script on master."""
+import os
 
 from sqlalchemy import create_engine
+from sqlalchemy.engine import URL
 
-#creditinals for db
-DB_USER = "root"
-DB_PASSWORD = "Tennis20180415"
-DB_HOST = "localhost"
-DB_PORT = "3306"
-DB_NAME = "fashiondb"
+if not os.getenv("DB_PASSWORD"):
+    raise RuntimeError("Set DB_PASSWORD in the training process environment.")
 
-
-# This creates the "Engine" your train_model.py is asking for
-DATABASE_URL = f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+DATABASE_URL = URL.create(
+    "mysql+pymysql",
+    username=os.getenv("DB_USER", "root"),
+    password=os.environ["DB_PASSWORD"],
+    host=os.getenv("DB_HOST", "localhost"),
+    port=int(os.getenv("DB_PORT", "3306")),
+    database=os.getenv("DB_NAME", "fashiondb"),
+)
 ENGINE = create_engine(DATABASE_URL)
